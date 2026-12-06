@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>QuakeSense AI</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="india-boundary-corrector.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #111318; --surface-low: #191C22; --surface: #1D2026;
+      --surface-high: #282A30; --surface-highest: #33353B;
+      --on-surface: #E2E2E9; --on-surface-var: #C4C6D0;
+      --outline: #8E9099; --outline-var: #44474F;
+      --primary: #FFB59D; --on-primary: #5D1900;
+      --primary-cont: #802805; --on-primary-cont: #FFDBD0;
+      --sec-cont: #3D4758; --on-sec-cont: #D8E2F7;
+      --err-cont: #B3261E; --on-err-cont: #FFFFFF;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, 'Roboto', sans-serif;
+      background: var(--bg); color: var(--on-surface); padding-bottom: 88px;
+    }
+    svg.ico { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
+    .top-app-bar {
+      position: sticky; top: 0; z-index: 1000;
+      background: rgba(17, 19, 24, 0.94); backdrop-filter: blur(12px);
+      padding: 12px 14px 10px; display: flex; align-items: center;
+      justify-content: space-between; gap: 6px;
+    }
+    .app-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .app-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--primary-cont); color: var(--on-primary-cont);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .app-title { font-size: 1.15rem; font-weight: 600; margin: 0; }
+    .app-subtitle {
+      font-size: 0.78rem; color: var(--on-surface-var);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .container { max-width: 720px; margin: 0 auto; padding: 8px 16px 16px; }
+    .m3-search-bar {
+      background: var(--surface-high); border-radius: 28px;
+      padding: 4px 6px 4px 14px; display: flex; align-items: center;
+      gap: 4px; margin-bottom: 14px; min-height: 52px;
+    }
+    .m3-search-bar input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--on-surface); font-size: 0.95rem; min-width: 0; height: 44px;
+    }
+    .m3-search-bar input::placeholder { color: var(--on-surface-var); }
+    .m3-btn-filled {
+      background: var(--primary); color: var(--on-primary);
+      border: none; border-radius: 24px; padding: 0 18px; min-height: 48px;
+      font-weight: 600; font-size: 0.88rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .m3-btn-tonal {
+      background: var(--sec-cont); color: var(--on-sec-cont);
+      border: none; border-radius: 24px; padding: 0 18px; min-height: 48px;
+      font-weight: 500; font-size: 0.88rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .m3-btn-icon {
+      width: 48px; height: 48px; border-radius: 24px;
+      background: transparent; color: var(--on-surface-var);
+      border: none; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .m3-btn-icon:active { background: rgba(255,255,255,0.14); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning svg { animation: spin 0.8s linear infinite; }
+    .m3-card { background: var(--surface); border-radius: 24px; padding: 18px; margin-bottom: 14px; }
+    .m3-card-elevated { background: var(--surface-low); box-shadow: 0 2px 8px rgba(0,0,0,0.28); }
+    .alert-banner {
+      background: var(--err-cont); color: var(--on-err-cont);
+      border-radius: 20px; padding: 14px 18px; margin-bottom: 14px;
+      display: none; align-items: center; gap: 12px; font-weight: 600;
+    }
+    .risk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .m3-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+    }
+    .risk-score-big { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+    .risk-score-sub { font-size: 0.85rem; color: var(--on-surface-var); }
+    .m3-progress-track {
+      height: 8px; border-radius: 999px; background: var(--surface-highest);
+      overflow: hidden; margin: 12px 0;
+    }
+    .m3-progress-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0; }
+    @media (min-width: 540px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-tile { background: var(--surface-high); border-radius: 18px; padding: 12px 14px; }
+    .stat-label { font-size: 0.72rem; color: var(--on-surface-var); }
+    .stat-value { font-size: 1.12rem; font-weight: 700; margin-top: 4px; }
+    .section-title { font-size: 0.88rem; font-weight: 600; color: var(--primary); margin: 12px 0 8px; }
+    .action-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 0.9rem; }
+    .factor-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--outline-var); font-size: 0.9rem;
+    }
+    .factor-row:last-child { border-bottom: none; }
+    .m3-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+    .m3-switch {
+      position: relative; width: 56px; height: 36px; flex-shrink: 0;
+      background: var(--surface-highest); border: 2px solid var(--outline);
+      border-radius: 999px; cursor: pointer; transition: all 0.2s;
+    }
+    .m3-switch::after {
+      content: ""; position: absolute; top: 5px; left: 5px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--outline); transition: all 0.2s;
+    }
+    .m3-switch.on { background: var(--primary); border-color: var(--primary); }
+    .m3-switch.on::after { left: 25px; background: var(--on-primary); }
+    .quake-row {
+      display: flex; align-items: center; gap: 14px; padding: 12px 6px;
+      border-bottom: 1px solid var(--outline-var); cursor: pointer; border-radius: 12px;
+    }
+    .quake-row:active { background: var(--surface-high); }
+    .quake-row:last-child { border-bottom: none; }
+    .mag-pill {
+      width: 46px; height: 46px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 1rem; flex-shrink: 0;
+    }
+    .m3-field {
+      width: 100%; background: var(--surface-high); color: var(--on-surface);
+      border: 1px solid var(--outline-var); border-radius: 14px;
+      padding: 12px 14px; font-size: 0.92rem; outline: none; margin-bottom: 10px; min-height: 48px;
+    }
+    .m3-nav-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; height: 76px;
+      background: var(--surface); border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex; justify-content: space-around; align-items: center; padding: 6px 4px;
+    }
+    .nav-dest {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: none; border: none; color: var(--on-surface-var); cursor: pointer;
+      padding: 4px 0; min-height: 48px;
+    }
+    .nav-indicator {
+      width: 52px; height: 30px; border-radius: 15px;
+      display: flex; align-items: center; justify-content: center; transition: background 0.2s;
+    }
+    .nav-dest.active { color: var(--on-surface); font-weight: 600; }
+    .nav-dest.active .nav-indicator { background: var(--sec-cont); color: var(--on-sec-cont); }
+    .nav-label { font-size: 0.7rem; }
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .muted { color: var(--on-surface-var); font-size: 0.83rem; }
+    #quakeMap {
+      width: 100%; height: 400px; border-radius: 20px; overflow: hidden;
+      background: var(--surface-low); position: relative; z-index: 1;
+    }
+    #quakeMap .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%); }
+    .chart-wrap { position: relative; height: 185px; width: 100%; margin-top: 8px; }
+    .snackbar {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      background: #30333B; color: #F2F2F7; padding: 12px 18px; border-radius: 14px;
+      font-size: 0.88rem; z-index: 1500; display: none; max-width: 90%;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+    .emergency-modal {
+      position: fixed; inset: 0; z-index: 2000; background: #8C1D18; color: #FFFFFF;
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      padding: 28px; text-align: center;
+    }
+    .emergency-modal h2 { font-size: 1.8rem; margin: 12px 0 8px; }
+    .emergency-modal p { font-size: 1.05rem; line-height: 1.5; max-width: 420px; }
+  </style>
+</head>
+<body>
+  <header class="top-app-bar">
+    <div class="app-title-wrap">
+      <div class="app-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm1 14h-2v-2h2v2zm0-4h-2V8h2v4z"/></svg>
+      </div>
+      <div style="min-width:0;">
+        <h1 class="app-title">QuakeSense AI</h1>
+        <div class="app-subtitle" id="locLabel">Detecting location...</div>
+      </div>
+    </div>
+    <button class="m3-btn-icon" id="resetBtn" onclick="resetApp()" aria-label="Reset triggers and re-detect location" title="Reset">
+      <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+    </button>
+    <button class="m3-btn-icon" id="refreshBtn" onclick="loadDashboard(true)" aria-label="Refresh seismic data" title="Refresh">
+      <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+  </header>
+
+  <main class="container">
+    <div id="searchBarWrap" class="m3-search-bar">
+      <svg class="ico" aria-hidden="true" style="color:var(--on-surface-var)" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input id="manualLocInput" type="text" aria-label="Enter city or latitude, longitude"
+             placeholder="Enter city or lat, lon"
+             onkeydown="if(event.key==='Enter') applyManualLocation()" />
+      <button class="m3-btn-icon" onclick="detectLocation(false)" aria-label="Detect my live location">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+      </button>
+      <button class="m3-btn-filled" onclick="applyManualLocation()">Set</button>
+    </div>
+
+    <div id="alertBanner" class="alert-banner" role="alert" aria-live="assertive">
+      <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      <span id="alertBannerText"></span>
+    </div>
+
+    <!-- TAB 1: MONITOR -->
+    <section id="tab-monitor" class="tab-page active">
+      <div class="m3-card m3-card-elevated">
+        <div class="risk-top">
+          <span id="riskBadge" class="m3-chip" style="background:#282A30;">LOADING...</span>
+          <div>
+            <span id="riskScore" class="risk-score-big">--</span>
+            <span class="risk-score-sub">/ 100</span>
+          </div>
+        </div>
+        <div class="m3-progress-track">
+          <div id="riskBar" class="m3-progress-fill" style="width:0%; background:var(--primary);"></div>
+        </div>
+        <p id="advisoryText" style="margin:0 0 6px; line-height:1.45;">Fetching live seismic data...</p>
+        <div class="muted" id="lastUpdatedLabel"></div>
+
+        <div class="stat-grid">
+          <div class="stat-tile"><div class="stat-label">24h M3.0+ Chance</div><div class="stat-value" id="mAftershock">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Fault Stress (b, N&ge;15)</div><div class="stat-value" id="mBval">--</div></div>
+          <div class="stat-tile"><div class="stat-label">7d Quakes (300km)</div><div class="stat-value" id="mCount">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Sensor Triggers</div><div class="stat-value" id="mTriggers">--</div></div>
+        </div>
+
+        <div class="section-title">Recommended Safety Actions</div>
+        <div id="actionsList"></div>
+      </div>
+
+      <div class="m3-card">
+        <div class="m3-switch-row" style="margin-bottom:10px;">
+          <div style="min-width:0;">
+            <div style="font-weight:500; font-size:1rem;">Phone Shake Sensor (Foreground)</div>
+            <div class="muted" id="sensorStatus" aria-live="polite">Paused — place phone on flat surface &amp; toggle ON</div>
+          </div>
+          <div id="motionSwitch" class="m3-switch" tabindex="0" role="switch" aria-checked="false"
+               aria-label="Toggle phone accelerometer monitor"
+               onclick="toggleMotion()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMotion();}"></div>
+        </div>
+        <div id="accelChartWrap" class="chart-wrap" style="height:140px; margin-bottom:12px; display:none;">
+          <canvas id="accelChart" aria-label="Live phone accelerometer waveform"></canvas>
+        </div>
+        <div class="muted" id="calStatus" style="margin-bottom:10px; font-size:0.78rem;">
+          Calibration: Not calibrated yet (auto-calibrates when toggled ON)
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="m3-btn-tonal" style="flex:1;" onclick="startCalibration()">Calibrate Sensor</button>
+          <button class="m3-btn-tonal" style="flex:1;" onclick="simulatePWave()">Simulate P-Wave</button>
+          <button class="m3-btn-tonal" id="clearSimBtn" style="display:none;" onclick="clearTriggers()">Clear</button>
+        </div>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">Recent Earthquake Magnitudes (7d, 300 km)</div>
+        <div id="magEmptyState" class="muted" style="display:none; padding:12px 0;">
+          No M1.5+ earthquakes within 300 km in the past 7 days.
+        </div>
+        <div id="magChartWrap" class="chart-wrap"><canvas id="magChart" aria-label="Recent earthquake magnitudes"></canvas></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PREDICT -->
+    <section id="tab-predict" class="tab-page">
+      <div class="m3-card m3-card-elevated">
+        <div class="section-title" style="margin-top:0;">Statistical Seismic Forecast</div>
+        <div class="stat-grid">
+          <div class="stat-tile"><div class="stat-label">24h M3.0+ Prob</div><div class="stat-value" id="pProb24">--</div></div>
+          <div class="stat-tile"><div class="stat-label">7-Day M3.0+ Prob</div><div class="stat-value" id="pProb7d">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Expected Max M</div><div class="stat-value" id="pEstMag">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Energy Index</div><div class="stat-value" id="pEnergy">--</div></div>
+        </div>
+        <p class="muted" id="pSummary" style="margin:6px 0 0; line-height:1.45;"></p>
+      </div>
+
+      <div class="m3-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div class="section-title" style="margin:0;">AI Prediction &amp; Analysis</div>
+          <button class="m3-btn-tonal" style="min-height:36px; padding:0 12px; font-size:0.8rem;" onclick="runAiPredictionIfEnabled(true)">Run Now</button>
+        </div>
+        <p class="muted" id="pAiAnalysis" style="margin:0; line-height:1.5;">
+          Using local on-device Gutenberg-Richter + Omori-Utsu model.
+        </p>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">Risk Model Factor Breakdown</div>
+        <div class="factor-row"><span>Local Catalog Activity Rate</span><strong id="fBase">--</strong></div>
+        <div class="factor-row"><span>Fault Stress (b-value, N&ge;15)</span><strong id="fStress">--</strong></div>
+        <div class="factor-row"><span>Omori-Utsu Aftershock Decay</span><strong id="fOmori">--</strong></div>
+        <div class="factor-row"><span>Live Phone Sensor Triggers</span><strong id="fCrowd">--</strong></div>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">Past 7-Day Seismic Energy Trend (0–100)</div>
+        <div class="chart-wrap"><canvas id="predictChart" aria-label="Past 7-day seismic energy trend"></canvas></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MAP -->
+    <section id="tab-map" class="tab-page">
+      <div class="m3-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:1rem;">Hazard Map (300 km + Global)</strong>
+          <span class="muted" id="mapCountPill">0 events</span>
+        </div>
+        <div class="muted" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
+          <span><span style="color:#EF4444;">●</span> M 3.0+ Felt Zone</span>
+          <span><span style="color:#F59E0B;">●</span> M &lt; 3.0 Minor / Foreshock Watch</span>
+          <span><span style="color:#81C995;">●</span> Your Location</span>
+        </div>
+        <div id="quakeMap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: QUAKES -->
+    <section id="tab-quakes" class="tab-page">
+      <div class="m3-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:1rem;" id="quakesHeaderTitle">Recent Seismic Activity (7d)</strong>
+          <span class="muted" id="sourcePill">USGS_LIVE</span>
+        </div>
+        <div class="muted" style="margin-bottom:8px;">Tap any earthquake to view it on the Map.</div>
+        <div id="quakeList" class="muted">Loading earthquakes...</div>
+      </div>
+    </section>
+
+    <!-- TAB 5: API & MODELS -->
+    <section id="tab-settings" class="tab-page">
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">1. Seismic Data Feed</div>
+        <select id="providerSelect" class="m3-field" aria-label="Select seismic data provider" onchange="toggleCustomApi()">
+          <option value="USGS">USGS Live API (Default)</option>
+          <option value="EMSC">EMSC European-Med API</option>
+          <option value="CUSTOM">Custom Seismic GeoJSON API</option>
+        </select>
+        <input id="customApiUrl" class="m3-field" type="text" aria-label="Custom Seismic API URL" placeholder="Custom GeoJSON URL" style="display:none;" />
+        <input id="customApiKey" class="m3-field" type="password" aria-label="Custom Seismic API Key" placeholder="Seismic API Key (optional)" style="display:none;" />
+        <button class="m3-btn-filled" style="width:100%;" onclick="saveApiSettings()">Save Seismic Feed</button>
+        <div class="muted" id="apiStatus" style="margin-top:10px;">Using USGS Live API (no key required).</div>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">2. AI Model (Mount Local, Local Server, or Cloud API)</div>
+        <select id="aiModeSelect" class="m3-field" aria-label="Select AI mode" onchange="toggleAiMode()">
+          <option value="LOCAL">Local On-Device Model / Mount File (No API)</option>
+          <option value="LOCAL_SERVER">Local Server: Ollama / llama.cpp (No Key Needed)</option>
+          <option value="GEMINI">Google Gemini API (API Key)</option>
+          <option value="OPENAI">OpenAI / ChatGPT API (API Key)</option>
+          <option value="GROQ">Groq API (Free Tier Key)</option>
+          <option value="CUSTOM_AI">Custom OpenAI-Compatible AI API</option>
+        </select>
+
+        <div id="localModelBox">
+          <select id="modelSelect" class="m3-field" aria-label="Select built-in local model">
+            <option value="gutenberg-omori-v1">Gutenberg-Richter + Omori-Utsu Forecaster (Built-in)</option>
+            <option value="pwave-stalta-v1">High-Sensitivity STA/LTA P-Wave Detector (Built-in)</option>
+          </select>
+          <button class="m3-btn-tonal" style="width:100%; margin-bottom:12px;" onclick="activateModel()">Use Built-in Local Model</button>
+
+          <div class="section-title" style="margin-top:4px;">Mount Local Model File (.json / .gguf / .tflite)</div>
+          <input id="localModelFileInput" type="file" accept=".json,.gguf,.tflite,.bin,.txt" style="display:none;" onchange="handleMountModelFile(this)" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <button class="m3-btn-filled" style="flex:1;" onclick="document.getElementById('localModelFileInput').click()">Mount Model File</button>
+            <button class="m3-btn-tonal" id="unmountModelBtn" style="display:none;" onclick="unmountModelFile()">Unmount</button>
+          </div>
+          <div class="muted" id="mountedModelInfo" style="margin-bottom:14px;">No external model file mounted.</div>
+
+          <div class="section-title">Recommended &amp; Downloadable Models</div>
+          <div class="muted" id="deviceSpecsBanner" style="margin-bottom:10px;">Detecting device specs...</div>
+          <div id="downloadableModelsList"></div>
+        </div>
+
+        <div id="aiApiBox" style="display:none;">
+          <input id="aiApiUrl" class="m3-field" type="text" aria-label="AI Endpoint URL" placeholder="Endpoint URL (e.g. http://127.0.0.1:11434/v1/chat/completions)" style="display:none;" oninput="scheduleFetchAiModels()" />
+          <input id="aiApiKey" class="m3-field" type="password" aria-label="AI API Key" placeholder="Paste API Key (optional for Local Server)" oninput="scheduleFetchAiModels()" />
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <select id="aiModelSelect" class="m3-field" style="margin-bottom:0; flex:1;" aria-label="Available AI Models">
+              <option value="">Tap Fetch or enter key...</option>
+            </select>
+            <button class="m3-btn-tonal" type="button" onclick="fetchAiModels(true)">Fetch</button>
+          </div>
+          <input id="aiManualModelInput" class="m3-field" type="text" aria-label="Manual model name fallback" placeholder="Or type model name (e.g. llama3.2:1b)" />
+          <button class="m3-btn-filled" style="width:100%;" onclick="saveAndRunAiApi()">Save &amp; Run AI Prediction</button>
+        </div>
+
+        <div class="muted" id="modelStatus" style="margin-top:10px;">
+          Active: Local on-device Gutenberg-Richter + Omori-Utsu model.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="m3-nav-bar" role="tablist" aria-label="App sections">
+    <button class="nav-dest active" id="nav-monitor" role="tab" aria-selected="true" onclick="switchTab('monitor', this)">
+      <div class="nav-indicator" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-12a4 4 0 100 8 4 4 0 000-8z"/></svg></div>
+      <span class="nav-label">Monitor</span>
+    </button>
+    <button class="nav-dest" id="nav-predict" role="tab" aria-selected="false" onclick="switchTab('predict', this)">
+      <div class="nav-indicator" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg></div>
+      <span class="nav-label">Predict</span>
+    </button>
+    <button class="nav-dest" id="nav-map" role="tab" aria-selected="false" onclick="switchTab('map', this)">
+      <div class="nav-indicator" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg></div>
+      <span class="nav-label">Map</span>
+    </button>
+    <button class="nav-dest" id="nav-quakes" role="tab" aria-selected="false" onclick="switchTab('quakes', this)">
+      <div class="nav-indicator" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></div>
+      <span class="nav-label">Quakes</span>
+    </button>
+    <button class="nav-dest" id="nav-settings" role="tab" aria-selected="false" onclick="switchTab('settings', this)">
+      <div class="nav-indicator" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></div>
+      <span class="nav-label">API</span>
+    </button>
+  </nav>
+
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+
+  <div id="emergencyModal" class="emergency-modal" role="alertdialog" aria-modal="true" aria-labelledby="emgTitle">
+    <svg class="ico" style="width:64px; height:64px;" aria-hidden="true" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+    <h2 id="emgTitle">EARTHQUAKE ALERT</h2>
+    <p id="emgBody">DROP to your hands and knees, COVER your head and neck, and HOLD ON until shaking stops.</p>
+    <button class="m3-btn-filled" style="background:#FFFFFF; color:#8C1D18; margin-top:16px;" onclick="dismissEmergencyModal()">
+      I Am Safe / Dismiss
+    </button>
+  </div>
+
+  <script>
+    let currentLat = null;
+    let currentLon = null;
+    let currentPlaceLabel = '';
+    let motionEnabled = false;
+    let sampleBuffer = [];
+    let latestEvents = [];
+    let globalEvents = [];
+    let localTriggers = 0;
+    let simulatedTriggers = 0;
+    let lastLocalOk = false;
+    let lastChartUpdate = 0;
+    let lastTriggerAt = 0;
+    let manualLocationActive = false;
+    let latestRequestId = 0;
+    let mapInstance = null;
+    let mapLayerGroup = null;
+    let mapMarkersById = {};
+    let lastMapCenterKey = '';
+    let magChartInstance = null;
+    let accelChartInstance = null;
+    let predictChartInstance = null;
+    let mountedWeights = null;
+    let sensorCal = null;
+    let calibrating = false;
+    let calSamples = [];
+
+    const levelColors = {
+      LOW: '#81C995', MODERATE: '#A8C7FA', ELEVATED: '#FCD663', HIGH: '#FFB59D', CRITICAL: '#FFB4AB'
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('snackbar');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function formatTimeAgo(ms) {
+      const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      return `${Math.floor(diffHr / 24)}d ago`;
+    }
+
+    function formatDateTime(ms) {
+      return `${new Date(ms).toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      })} (${formatTimeAgo(ms)})`;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371.0, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const clamped = Math.min(1, Math.max(0, a));
+      return 2 * R * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
+    }
+
+    async function fetchWithTimeout(url, ms = 8000, headers = undefined) {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, headers ? { signal: ctrl.signal, headers } : { signal: ctrl.signal });
+      } finally { clearTimeout(id); }
+    }
+
+    function triggerEmergencyUi(title, message) {
+      document.getElementById('emgTitle').textContent = title;
+      document.getElementById('emgBody').textContent = message;
+      document.getElementById('emergencyModal').style.display = 'flex';
+      if (window.AndroidBridge && window.AndroidBridge.triggerEmergencyAlert) {
+        window.AndroidBridge.triggerEmergencyAlert();
+      } else if (navigator.vibrate) {
+        navigator.vibrate([400, 150, 400, 150, 600]);
+      }
+    }
+
+    function dismissEmergencyModal() {
+      document.getElementById('emergencyModal').style.display = 'none';
+      if (window.AndroidBridge && window.AndroidBridge.stopEmergencyAlert) {
+        window.AndroidBridge.stopEmergencyAlert();
+      } else if (navigator.vibrate) {
+        navigator.vibrate(0);
+      }
+    }
+
+    function predictSeismicRiskOnDevice(events, realTriggers, simTriggers) {
+      const now = Date.now();
+      const mags = events.map(e => e.magnitude);
+      const filtered = mags.filter(m => m >= 2.0);
+      let bVal = 1.0;
+      if (filtered.length >= 15) {
+        const meanM = filtered.reduce((a, b) => a + b, 0) / filtered.length;
+        bVal = Math.max(0.4, Math.min(2.0, Math.LOG10E / Math.max(meanM - 1.95, 0.15)));
+      }
+
+      let energyTotal = 0;
+      for (const ev of events) {
+        const ageH = Math.max((now - ev.timeMs) / 3600000, 0.25);
+        energyTotal += Math.pow(10, 0.75 * Math.max(ev.magnitude - 2.0, 0)) * (1 / (1 + ageH / 12)) * (1 / (1 + Math.pow(ev.distanceKm / 50, 1.5)));
+      }
+      const energyIdx = Math.min(100, Math.max(0, 100 * (1 - Math.exp(-energyTotal / 8))));
+      const baseProb = events.length === 0 ? 0.005 : Math.min(0.95, 0.01 + 0.0035 * energyIdx + Math.min(0.12, events.length * 0.004));
+      const stressProb = (filtered.length >= 15 && bVal < 1.0) ? Math.min(0.35, (1.0 - bVal) * 0.18) : 0;
+
+      let omoriProb = 0;
+      for (const ev of events) {
+        if (ev.magnitude < 3.0) continue;
+        const ageH = Math.max((now - ev.timeMs) / 3600000, 0.1);
+        const p = Math.min(0.85, 0.09 * Math.pow(1.75, ev.magnitude - 3.0)) * (1 / Math.pow(1 + ageH / 8, 0.85)) * (1 / (1 + Math.pow(ev.distanceKm / 150, 2)));
+        omoriProb = Math.max(omoriProb, p);
+      }
+
+      const activeTriggers = realTriggers + simTriggers;
+      const crowdProb = Math.min(0.75, activeTriggers * 0.25);
+      const prob24 = Math.min(0.97, Math.max(0.005, 1 - (1 - Math.min(0.95, baseProb + stressProb)) * (1 - Math.min(0.95, omoriProb)) * (1 - crowdProb)));
+      const prob7d = Math.min(0.99, 1 - Math.pow(1 - prob24, 5));
+
+      const maxObserved = mags.length ? Math.max(...mags) : 1.5;
+      const expectedMaxMag = Math.min(8.5, Math.max(2.0,
+        maxObserved <= 3.0 ? maxObserved + 0.5 : maxObserved - 0.5 * Math.min(1.0, (maxObserved - 3.0) / 2.0)));
+
+      const eWeight = mountedWeights?.energy_weight ?? 0.55;
+      const aWeight = mountedWeights?.aftershock_weight ?? 30;
+      const stressBonus = filtered.length >= 15 ? Math.max(0, (1.0 - bVal) * 20) : 0;
+      const crowdBoost = Math.min(60, activeTriggers * 25);
+      const riskScore = Math.min(100, Math.max(0, eWeight * energyIdx + aWeight * prob24 + stressBonus + crowdBoost));
+
+      let level = 'LOW', advisory = 'Normal background seismicity in your area.', actions = ['Toggle Phone Shake Sensor ON when placing phone on a flat surface.'];
+      if (activeTriggers >= 2 || riskScore >= 80) {
+        level = 'CRITICAL';
+        advisory = 'CRITICAL: Strong shaking or P-wave triggers detected! Take immediate cover.';
+        actions = ['DROP to your hands and knees immediately.', 'COVER your head and neck.', 'HOLD ON until shaking stops.'];
+      } else if (riskScore >= 60 || activeTriggers >= 1) {
+        level = 'HIGH';
+        advisory = 'HIGH: Significant seismic activity or P-wave trigger detected nearby.';
+        actions = ['Keep emergency kit and flashlight ready.', 'Prepare to Drop, Cover, and Hold On.'];
+      } else if (riskScore >= 35) {
+        level = 'ELEVATED';
+        advisory = 'ELEVATED: Notable seismic cluster or moderate earthquake nearby.';
+        actions = ['Review evacuation plan.', 'Keep Phone Shake Sensor active while stationary.'];
+      } else if (riskScore >= 15) {
+        level = 'MODERATE';
+        advisory = 'MODERATE: Minor background seismic activity detected near your region.';
+        actions = ['Stay aware of local alerts.'];
+      }
+      return { riskScore, level, prob24, prob7d, expectedMaxMag, bVal, energyIdx, baseProb, stressProb, omoriProb, crowdProb, advisory, actions };
+    }
+
+    function renderRiskSummary(localOk, label) {
+      const f = predictSeismicRiskOnDevice(latestEvents, localTriggers, simulatedTriggers);
+      const color = levelColors[f.level] || '#A8C7FA';
+      const badge = document.getElementById('riskBadge');
+      badge.textContent = localOk ? `${f.level} RISK` : `${f.level} (CACHED / OFFLINE)`;
+      badge.style.background = color + '26';
+      badge.style.color = color;
+
+      document.getElementById('riskScore').textContent = f.riskScore.toFixed(1);
+      document.getElementById('riskScore').style.color = color;
+      document.getElementById('riskBar').style.width = `${Math.min(100, f.riskScore)}%`;
+      document.getElementById('riskBar').style.background = color;
+      document.getElementById('advisoryText').textContent = f.advisory;
+      document.getElementById('sourcePill').textContent = localOk ? label : `${label}_CACHED`;
+
+      const banner = document.getElementById('alertBanner');
+      if (f.level === 'CRITICAL' || f.level === 'HIGH') {
+        banner.style.display = 'flex';
+        document.getElementById('alertBannerText').textContent = f.advisory;
+      } else {
+        banner.style.display = 'none';
+      }
+
+      document.getElementById('mAftershock').textContent = `${(f.prob24 * 100).toFixed(1)}%`;
+      document.getElementById('mBval').textContent = f.bVal.toFixed(2);
+      document.getElementById('mCount').textContent = latestEvents.length;
+      document.getElementById('mTriggers').textContent = simulatedTriggers > 0
+        ? `${localTriggers} (+${simulatedTriggers} test)` : `${localTriggers}`;
+      document.getElementById('clearSimBtn').style.display = (localTriggers + simulatedTriggers > 0) ? 'inline-flex' : 'none';
+
+      document.getElementById('pProb24').textContent = `${(f.prob24 * 100).toFixed(1)}%`;
+      document.getElementById('pProb7d').textContent = `${(f.prob7d * 100).toFixed(1)}%`;
+      document.getElementById('pEstMag').textContent = `M ${f.expectedMaxMag.toFixed(1)}`;
+      document.getElementById('pEnergy').textContent = `${f.energyIdx.toFixed(1)} / 100`;
+      document.getElementById('pSummary').textContent =
+        `Based on ${latestEvents.length} local earthquakes in 7d (b-value ${f.bVal.toFixed(2)}), ` +
+        `estimated M3.0+ probability is ${(f.prob24 * 100).toFixed(1)}% in 24h and ${(f.prob7d * 100).toFixed(1)}% in 7d.`;
+      document.getElementById('fBase').textContent = `${(f.baseProb * 100).toFixed(1)}%`;
+      document.getElementById('fStress').textContent = `+${(f.stressProb * 100).toFixed(1)}%`;
+      document.getElementById('fOmori').textContent = `${(f.omoriProb * 100).toFixed(1)}%`;
+      document.getElementById('fCrowd').textContent = `${(f.crowdProb * 100).toFixed(1)}% (${localTriggers + simulatedTriggers} triggers)`;
+
+      document.getElementById('actionsList').innerHTML = f.actions.map(a =>
+        `<div class="action-item"><span style="color:${color}; font-weight:700;">•</span><span>${escapeHtml(a)}</span></div>`
+      ).join('');
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('.nav-dest').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById('searchBarWrap').style.display = (name === 'settings') ? 'none' : 'flex';
+      if (name === 'predict' && predictChartInstance) {
+        setTimeout(() => { predictChartInstance.resize(); }, 30);
+      }
+      if (name === 'map') {
+        setTimeout(() => {
+          renderMap(mergeEvents(latestEvents, globalEvents), true);
+          if (mapInstance) mapInstance.invalidateSize();
+        }, 60);
+      }
+    }
+
+    function focusQuakeOnMap(eventId) {
+      switchTab('map', document.getElementById('nav-map'));
+      setTimeout(() => {
+        const m = mapMarkersById[eventId];
+        if (m && mapInstance) {
+          mapInstance.setView(m.getLatLng(), 8);
+          m.openPopup();
+        }
+      }, 150);
+    }
+
+    function resetApp() {
+      localTriggers = 0; simulatedTriggers = 0; manualLocationActive = false;
+      currentLat = null; currentLon = null; sampleBuffer = [];
+      document.getElementById('manualLocInput').value = '';
+      document.getElementById('alertBanner').style.display = 'none';
+      document.getElementById('clearSimBtn').style.display = 'none';
+      if (motionEnabled) toggleMotion();
+      if (accelChartInstance) { accelChartInstance.destroy(); accelChartInstance = null; }
+      document.getElementById('accelChartWrap').style.display = 'none';
+      document.getElementById('sensorStatus').textContent = 'Paused — place phone on flat surface & toggle ON';
+      showToast('App reset — re-detecting location...');
+      detectLocation(false);
+    }
+
+    function clearTriggers() {
+      localTriggers = 0; simulatedTriggers = 0;
+      document.getElementById('clearSimBtn').style.display = 'none';
+      if (accelChartInstance && !motionEnabled) {
+        accelChartInstance.destroy(); accelChartInstance = null;
+        document.getElementById('accelChartWrap').style.display = 'none';
+      }
+      document.getElementById('sensorStatus').textContent = motionEnabled
+        ? 'Listening (keep phone still on a flat surface)...'
+        : 'Paused — place phone on flat surface & toggle ON';
+      renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+      showToast('Triggers cleared');
+    }
+
+    async function reverseGeocodeLabel(lat, lon) {
+      try {
+        const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=10`, 5000);
+        if (!res.ok) return null;
+        const d = await res.json();
+        const addr = d.address || {};
+        const city = addr.city || addr.town || addr.village || addr.county || addr.state;
+        const cc = (addr.country_code || '').toUpperCase();
+        return city ? `${city}${cc ? ', ' + cc : ''}` : null;
+      } catch (_) { return null; }
+    }
+
+    async function applyManualLocation() {
+      const raw = document.getElementById('manualLocInput').value.trim();
+      if (!raw) return;
+      const coordMatch = raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]), lon = parseFloat(coordMatch[2]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          showToast('Coordinates must be lat (-90..90), lon (-180..180)'); return;
+        }
+        currentLat = lat; currentLon = lon; currentPlaceLabel = 'Manual'; manualLocationActive = true;
+        await loadDashboard(true);
+        return;
+      }
+      document.getElementById('locLabel').textContent = `Searching "${raw}"...`;
+      try {
+        const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(raw)}&format=json&limit=1`, 7000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const arr = await res.json();
+        if (!Array.isArray(arr) || !arr.length) {
+          showToast('Location not found'); document.getElementById('locLabel').textContent = 'Location not found'; return;
+        }
+        currentLat = parseFloat(arr[0].lat); currentLon = parseFloat(arr[0].lon);
+        currentPlaceLabel = String(arr[0].display_name || raw).split(',').slice(0, 2).join(', ');
+        manualLocationActive = true;
+        await loadDashboard(true);
+      } catch (_) {
+        showToast('Search failed — check internet connection');
+        document.getElementById('locLabel').textContent = 'Search failed';
+      }
+    }
+
+    async function detectLocation(silent = false) {
+      manualLocationActive = false;
+      currentLat = null;
+      currentLon = null;
+      document.getElementById('manualLocInput').value = '';
+      document.getElementById('locLabel').textContent = 'Detecting your location...';
+
+      if (window.AndroidBridge) {
+        if (window.AndroidBridge.hasLocation && window.AndroidBridge.hasLocation()) {
+          currentLat = window.AndroidBridge.getLat();
+          currentLon = window.AndroidBridge.getLon();
+          currentPlaceLabel = (await reverseGeocodeLabel(currentLat, currentLon)) || 'GPS';
+          await loadDashboard(false);
+          return;
+        }
+        if (!silent && window.AndroidBridge.requestLocationNow) {
+          window.AndroidBridge.requestLocationNow();
+        }
+        setTimeout(() => { if (!manualLocationActive && currentLat === null) fallbackNetworkLocation(silent); }, 2000);
+        return;
+      }
+
+      if (navigator.geolocation && (window.isSecureContext || location.protocol === 'file:')) {
+        navigator.geolocation.getCurrentPosition(
+          async pos => {
+            currentLat = pos.coords.latitude; currentLon = pos.coords.longitude;
+            currentPlaceLabel = (await reverseGeocodeLabel(currentLat, currentLon)) || 'GPS';
+            loadDashboard(false);
+          },
+          () => fallbackNetworkLocation(silent),
+          { enableHighAccuracy: true, timeout: 5000 }
+        );
+      } else {
+        await fallbackNetworkLocation(silent);
+      }
+    }
+
+    async function fallbackNetworkLocation(silent) {
+      for (const ep of ['https://ipwho.is/', 'https://ipapi.co/json/']) {
+        try {
+          const res = await fetchWithTimeout(ep, 4000);
+          if (!res.ok) continue;
+          const d = await res.json();
+          const lat = Number(d.latitude), lon = Number(d.longitude);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            currentLat = lat; currentLon = lon;
+            currentPlaceLabel = `${d.city || 'Detected'}, ${d.country_code || ''}`.replace(/,\s*$/, '');
+            await loadDashboard(false);
+            return;
+          }
+        } catch (_) {}
+      }
+      const cached = localStorage.getItem('qs_last_loc');
+      if (cached) {
+        try {
+          const c = JSON.parse(cached);
+          currentLat = c.lat; currentLon = c.lon; currentPlaceLabel = c.label + ' (Cached)';
+          await loadDashboard(false);
+          return;
+        } catch (_) {}
+      }
+      if (!silent) showToast('Enable GPS or enter a city manually');
+      document.getElementById('locLabel').textContent = 'Enter city or lat, lon above';
+      renderRiskSummary(false, getBaseApiUrl().label);
+    }
+
+    function getBaseApiUrl() {
+      const p = document.getElementById('providerSelect').value;
+      if (p === 'EMSC') return { url: 'https://www.seismicportal.eu/fdsnws/event/1/query', label: 'EMSC_LIVE', apiKey: '', isCustom: false };
+      if (p === 'CUSTOM') {
+        let u = document.getElementById('customApiUrl').value.trim();
+        const k = document.getElementById('customApiKey').value.trim();
+        if (u) {
+          if (k && u.includes('{API_KEY}')) u = u.replaceAll('{API_KEY}', encodeURIComponent(k));
+          return { url: u, label: 'CUSTOM_API', apiKey: k, isCustom: true };
+        }
+      }
+      return { url: 'https://earthquake.usgs.gov/fdsnws/event/1/query', label: 'USGS_LIVE', apiKey: '', isCustom: false };
+    }
+
+    async function fetchApiJson(url, apiKey) {
+      if (window.AndroidBridge && window.AndroidBridge.httpGet) {
+        const raw = window.AndroidBridge.httpGet(url, apiKey || '');
+        const parsed = JSON.parse(raw);
+        if (!parsed.ok) throw new Error(parsed.status ? `HTTP ${parsed.status}` : (parsed.body || 'Network error'));
+        return JSON.parse(parsed.body);
+      }
+      const headers = apiKey ? { 'Authorization': `Bearer ${apiKey}` } : undefined;
+      const res = await fetchWithTimeout(url, 8000, headers);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function parseGeoJson(payload, refLat, refLon) {
+      let list = Array.isArray(payload) ? payload : (payload?.features || payload?.events || payload?.earthquakes || payload?.data || null);
+      if (!Array.isArray(list)) return [];
+      return list.map(f => {
+        const p = (f && f.properties) ? f.properties : (f || {});
+        const c = (f && f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [];
+        const evLon = Number(c.length >= 2 ? c[0] : (p.longitude ?? p.lon ?? p.lng));
+        const evLat = Number(c.length >= 2 ? c[1] : (p.latitude ?? p.lat));
+        const rawDepth = c.length >= 3 ? c[2] : (p.depth_km ?? p.depth);
+        const depth = (rawDepth !== undefined && rawDepth !== null && Number.isFinite(Number(rawDepth))) ? Number(rawDepth) : 10;
+        const mag = Number(p.mag ?? p.magnitude);
+        const rawTime = p.time ?? p.time_utc ?? p.timestamp;
+        const parsedTime = typeof rawTime === 'number' ? rawTime : Date.parse(rawTime);
+        const timeMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
+        if (!Number.isFinite(evLat) || !Number.isFinite(evLon) || !Number.isFinite(mag) || mag <= 0) return null;
+        const dist = refLat !== null ? haversineKm(refLat, refLon, evLat, evLon) : 0;
+        const hyp = Math.sqrt(dist * dist + Math.max(depth, 1) ** 2);
+        return {
+          event_id: String((f && (f.id || f.event_id)) || `${evLat}_${evLon}_${timeMs}`),
+          magnitude: mag,
+          place: String(p.place || p.flynn_region || p.title || 'Unknown region'),
+          timeMs, latitude: evLat, longitude: evLon,
+          depthKm: Math.round(depth * 10) / 10,
+          distanceKm: Math.round(dist * 10) / 10,
+          pSec: Math.round((hyp / 6.0) * 10) / 10,
+          sSec: Math.round((hyp / 3.5) * 10) / 10
+        };
+      }).filter(Boolean);
+    }
+
+    async function loadDashboard(userTriggered = false) {
+      if (currentLat === null || currentLon === null) { await detectLocation(!userTriggered); return; }
+      const reqId = ++latestRequestId;
+      const refreshBtn = document.getElementById('refreshBtn');
+      if (userTriggered) refreshBtn.classList.add('spinning');
+
+      const cleanLabel = currentPlaceLabel.replace(/\s*\(Cached\)$/i, '');
+      localStorage.setItem('qs_last_loc', JSON.stringify({ lat: currentLat, lon: currentLon, label: cleanLabel }));
+      document.getElementById('locLabel').textContent =
+        `${currentPlaceLabel ? currentPlaceLabel + ' • ' : ''}${currentLat.toFixed(3)}, ${currentLon.toFixed(3)}`;
+
+      const cacheKey = `qs_cache_${currentLat.toFixed(1)}_${currentLon.toFixed(1)}`;
+      const end = new Date().toISOString().slice(0, 19);
+      const start = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 19);
+      const { url, label, apiKey, isCustom } = getBaseApiUrl();
+      const sep = url.includes('?') ? '&' : '?';
+      const fdsnUrl = `${url}${sep}format=geojson&starttime=${start}&endtime=${end}&latitude=${currentLat}&longitude=${currentLon}&maxradiuskm=300&minmagnitude=0.5&orderby=time&limit=80`;
+      const globalUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&endtime=${end}&minmagnitude=4.0&orderby=time&limit=120`;
+
+      let apiErrorNote = '';
+      const localPromise = (async () => {
+        if (isCustom && !/\/query(\?|$)/i.test(url)) {
+          try { return await fetchApiJson(url, apiKey); } catch (_) { return await fetchApiJson(fdsnUrl, apiKey); }
+        }
+        try { return await fetchApiJson(fdsnUrl, apiKey); } catch (e2) {
+          if (isCustom) return await fetchApiJson(url, apiKey);
+          throw e2;
+        }
+      })();
+
+      const [lData, gData] = await Promise.all([
+        localPromise.catch(err => { apiErrorNote = err.message || 'Request failed'; return null; }),
+        fetchApiJson(globalUrl, '').catch(() => null)
+      ]);
+      if (userTriggered) refreshBtn.classList.remove('spinning');
+      if (reqId !== latestRequestId) return;
+
+      lastLocalOk = false;
+      let cachedAt = null;
+      if (lData !== null) {
+        latestEvents = parseGeoJson(lData, currentLat, currentLon);
+        localStorage.setItem(cacheKey, JSON.stringify({ cachedAt: Date.now(), events: latestEvents }));
+        lastLocalOk = true;
+      } else {
+        try {
+          const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+          latestEvents = c?.events || [];
+          cachedAt = c?.cachedAt || null;
+        } catch (_) { latestEvents = []; }
+      }
+      document.getElementById('apiStatus').textContent = lastLocalOk
+        ? `Connected (${label}) — loaded ${latestEvents.length} local events.`
+        : `Error (${label}): ${apiErrorNote}. Showing cached data.`;
+
+      if (gData !== null) {
+        globalEvents = parseGeoJson(gData, currentLat, currentLon);
+        localStorage.setItem('qs_cached_global', JSON.stringify(globalEvents));
+      } else {
+        try { globalEvents = JSON.parse(localStorage.getItem('qs_cached_global') || '[]'); } catch (_) {}
+      }
+
+      document.getElementById('lastUpdatedLabel').textContent = lastLocalOk
+        ? `Updated ${new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
+        : (cachedAt ? `Offline — cached ${formatTimeAgo(cachedAt)}` : 'Offline — no cached data for this city');
+      if (userTriggered) showToast(lastLocalOk ? 'Seismic data updated' : 'Offline — using cached data');
+
+      renderRiskSummary(lastLocalOk, label);
+      runAiPredictionIfEnabled(false);
+      document.getElementById('mapCountPill').textContent = `${latestEvents.length} local • ${globalEvents.length} global`;
+      renderMagChart(latestEvents);
+      renderPredictChart(latestEvents);
+      if (document.getElementById('tab-map').classList.contains('active')) {
+        renderMap(mergeEvents(latestEvents, globalEvents), false);
+      }
+
+      const shown = latestEvents.slice(0, 50);
+      document.getElementById('quakesHeaderTitle').textContent = `Recent Seismic Activity (${shown.length} of ${latestEvents.length})`;
+      document.getElementById('quakeList').innerHTML = !shown.length
+        ? `<div class="muted">${lastLocalOk ? 'No M1.5+ earthquakes within 300 km in the last 7 days.' : 'Offline — no cached earthquakes for this location.'}</div>`
+        : shown.map(q => {
+            const strong = q.magnitude >= 4.5;
+            return `<div class="quake-row" onclick="focusQuakeOnMap('${escapeHtml(q.event_id)}')">
+              <div class="mag-pill" style="background:${strong ? '#802805' : '#282A30'}; color:${strong ? '#FFDBD0' : '#E2E2E9'};">${q.magnitude.toFixed(1)}</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(q.place)}</div>
+                <div class="muted">${formatDateTime(q.timeMs)}</div>
+                <div class="muted">${q.distanceKm} km • Depth ${q.depthKm} km • Est. P/S travel: ${q.pSec}s / ${q.sSec}s</div>
+              </div>
+            </div>`;
+          }).join('');
+    }
+
+    function loadCalibration() {
+      try {
+        const c = JSON.parse(localStorage.getItem('qs_sensor_cal') || 'null');
+        if (c && Number.isFinite(c.gravity) && Number.isFinite(c.noiseStdG)) {
+          sensorCal = c;
+          document.getElementById('calStatus').textContent =
+            `Calibrated (${c.device || 'Device'}) • Gravity: ${c.gravity.toFixed(3)} m/s² • Noise: ${c.noiseMeanG.toFixed(4)}g • Min trigger: ${c.adaptiveMinG.toFixed(4)}g`;
+        }
+      } catch (_) {}
+    }
+
+    function startCalibration() {
+      calibrating = true;
+      calSamples = [];
+      if (!motionEnabled) toggleMotion();
+      document.getElementById('calStatus').textContent = 'Calibrating... keep phone completely still for 2 seconds.';
+      document.getElementById('sensorStatus').textContent = 'Calibrating MEMS noise floor...';
+      showToast('Keep phone still for 2s to calibrate');
+    }
+
+    function finishCalibration(samples) {
+      calibrating = false;
+      const mags = samples.map(s => Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z));
+      const gravity = mags.reduce((a, b) => a + b, 0) / mags.length;
+      const dynG = mags.map(m => Math.abs(m - gravity) / 9.80665);
+      const noiseMeanG = dynG.reduce((a, b) => a + b, 0) / dynG.length;
+      const variance = dynG.reduce((a, b) => a + (b - noiseMeanG) ** 2, 0) / dynG.length;
+      const noiseStdG = Math.sqrt(variance);
+      // Adaptive threshold sensitive enough for small shakes (floor 0.005g) yet above device noise
+      const adaptiveMinG = Math.max(0.005, Math.min(0.025, noiseMeanG + 4.5 * noiseStdG));
+
+      let devName = 'Device';
+      if (window.AndroidBridge && window.AndroidBridge.getDeviceSpecs) {
+        try { devName = JSON.parse(window.AndroidBridge.getDeviceSpecs()).device || devName; } catch (_) {}
+      }
+      sensorCal = {
+        device: devName,
+        gravity,
+        noiseMeanG,
+        noiseStdG,
+        adaptiveMinG,
+        calibratedAt: Date.now()
+      };
+      localStorage.setItem('qs_sensor_cal', JSON.stringify(sensorCal));
+      if (motionEnabled && window.AndroidBridge && window.AndroidBridge.setSensorEnabledWithCal) {
+        window.AndroidBridge.setSensorEnabledWithCal(true, gravity, adaptiveMinG);
+      }
+      document.getElementById('calStatus').textContent =
+        `Calibrated (${devName}) • Gravity: ${gravity.toFixed(3)} m/s² • Noise: ${noiseMeanG.toFixed(4)}g • Min trigger: ${adaptiveMinG.toFixed(4)}g`;
+      document.getElementById('sensorStatus').textContent = 'Listening (calibrated for small & strong shakes)...';
+      showToast(`Sensor calibrated (min ${adaptiveMinG.toFixed(4)}g)`);
+    }
+
+    function computeStaLta(samples) {
+      if (!samples || samples.length < 6) return { ratio: 0, peakG: 0, detected: false };
+      const mags = samples.map(s => Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z));
+      const split = Math.min(samples.length - 2, Math.max(4, Math.floor(mags.length / 4)));
+      const baseMags = mags.slice(0, mags.length - split);
+      const baseline = baseMags.reduce((a, b) => a + b, 0) / baseMags.length;
+      const dyn = mags.map(m => Math.abs(m - baseline));
+      const peakG = Math.max(...dyn) / 9.80665;
+      const sta = dyn.slice(-split).reduce((a, b) => a + b, 0) / split;
+      const lta = (dyn.slice(0, -split).reduce((a, b) => a + b, 0) / (dyn.length - split)) + 1e-6;
+      const defaultMinG = sensorCal ? sensorCal.adaptiveMinG : 0.008;
+      const minG = mountedWeights?.sta_lta_min_g ?? (document.getElementById('modelSelect').value === 'pwave-stalta-v1' ? Math.min(0.006, defaultMinG) : defaultMinG);
+      const thresh = mountedWeights?.sta_lta_threshold ?? 2.8;
+      return { ratio: sta / lta, peakG, detected: (sta / lta) >= thresh && peakG >= minG };
+    }
+
+    /**
+     * On-device AI Shake Classifier: distinguishes sustained seismic waves
+     * from false alarms (single tap, phone drop, or picking up/tilting the device).
+     */
+    function classifyShakeEvent(samples, staRes) {
+      const mags = samples.map(s => Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z));
+      const baseRef = sensorCal ? sensorCal.gravity : (mags.slice(0, 6).reduce((a, b) => a + b, 0) / 6);
+      const signed = mags.map(m => (m - baseRef) / 9.80665);
+
+      // 1. Check gravity-vector tilt shift (picking up / rotating phone)
+      const firstZ = samples.slice(0, 4).reduce((a, s) => a + s.z, 0) / 4;
+      const lastZ = samples.slice(-4).reduce((a, s) => a + s.z, 0) / 4;
+      const tiltShift = Math.abs(lastZ - firstZ) / 9.80665;
+
+      // 2. Count oscillatory sign flips & sustained energy samples
+      let zeroCrossings = 0;
+      let activeCount = 0;
+      const floorG = sensorCal ? Math.max(0.003, sensorCal.adaptiveMinG * 0.55) : 0.004;
+      for (let i = 0; i < signed.length; i++) {
+        if (Math.abs(signed[i]) >= floorG) activeCount++;
+        if (i > 0 && ((signed[i] > 0 && signed[i - 1] < 0) || (signed[i] < 0 && signed[i - 1] > 0))) {
+          zeroCrossings++;
+        }
+      }
+      const sustainedRatio = activeCount / signed.length;
+
+      // Score likelihood of real seismic tremor vs false alarm
+      if (tiltShift > 0.22) {
+        return { isEarthquake: false, confidence: 0.91, reason: 'Device handling / tilt detected' };
+      }
+      if (zeroCrossings < 3 && sustainedRatio < 0.20) {
+        return { isEarthquake: false, confidence: 0.86, reason: 'Single tap or brief bump (non-oscillatory)' };
+      }
+      const conf = Math.min(0.97, 0.58 + Math.min(0.22, sustainedRatio * 0.4) + Math.min(0.17, (staRes.ratio - 2.5) * 0.05));
+      return {
+        isEarthquake: true,
+        confidence: conf,
+        reason: `Sustained seismic oscillation (${zeroCrossings} cycles, STA/LTA ${staRes.ratio.toFixed(1)})`
+      };
+    }
+
+    function simulatePWave() {
+      const now = Date.now();
+      const samples = [];
+      for (let i = 0; i < 15; i++) samples.push({ timestamp_ms: now + i * 20, x: 0.01, y: 0.01, z: 9.81 });
+      for (let i = 0; i < 10; i++) {
+        const osc = (i % 2 === 0 ? 1 : -1) * 0.9;
+        samples.push({ timestamp_ms: now + (15 + i) * 20, x: osc, y: -osc * 0.7, z: 9.81 + osc * 0.6 });
+      }
+      const res = computeStaLta(samples);
+      document.getElementById('accelChartWrap').style.display = 'block';
+      updateAccelChart(samples);
+      simulatedTriggers += 1;
+      document.getElementById('sensorStatus').textContent =
+        `TEST: P-wave simulated (STA/LTA: ${res.ratio.toFixed(1)}, Peak: ${res.peakG.toFixed(3)}g)`;
+      renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+      triggerEmergencyUi('TEST: P-WAVE DETECTED', 'Simulated earthquake alert! DROP, COVER, and HOLD ON.');
+    }
+
+    function onBrowserMotion(ev) {
+      const acc = ev.accelerationIncludingGravity;
+      if (acc) pushAccelSample(Date.now(), acc.x || 0, acc.y || 0, acc.z || 9.81);
+    }
+
+    function toggleMotion() {
+      if (window.AndroidBridge && window.AndroidBridge.hasAccelerometer && !window.AndroidBridge.hasAccelerometer()) {
+        showToast('No accelerometer sensor found'); return;
+      }
+      motionEnabled = !motionEnabled;
+      sampleBuffer = [];
+      const sw = document.getElementById('motionSwitch');
+      sw.classList.toggle('on', motionEnabled);
+      sw.setAttribute('aria-checked', String(motionEnabled));
+      document.getElementById('accelChartWrap').style.display = motionEnabled || simulatedTriggers > 0 ? 'block' : 'none';
+      if (motionEnabled && !sensorCal && !calibrating) {
+        calibrating = true;
+        calSamples = [];
+        document.getElementById('calStatus').textContent = 'Auto-calibrating... keep phone still for 2 seconds.';
+      }
+      if (window.AndroidBridge && window.AndroidBridge.setSensorEnabledWithCal) {
+        const g = sensorCal ? sensorCal.gravity : 9.80665;
+        const m = sensorCal ? sensorCal.adaptiveMinG : 0.008;
+        window.AndroidBridge.setSensorEnabledWithCal(motionEnabled, g, m);
+      } else if (window.AndroidBridge && window.AndroidBridge.setSensorEnabled) {
+        window.AndroidBridge.setSensorEnabled(motionEnabled);
+      } else if (window.DeviceMotionEvent) {
+        if (motionEnabled) window.addEventListener('devicemotion', onBrowserMotion);
+        else window.removeEventListener('devicemotion', onBrowserMotion);
+      }
+      document.getElementById('sensorStatus').textContent = motionEnabled
+        ? (calibrating ? 'Auto-calibrating MEMS sensor...' : 'Listening (calibrated for small & strong shakes)...')
+        : 'Paused — place phone on flat surface & toggle ON';
+    }
+
+    function pushAccelSample(ts, x, y, z) {
+      if (!motionEnabled || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+      if (calibrating) {
+        calSamples.push({ timestamp_ms: ts, x, y, z });
+        if (calSamples.length >= 40) finishCalibration(calSamples);
+        return;
+      }
+      sampleBuffer.push({ timestamp_ms: ts, x, y, z });
+      if (sampleBuffer.length > 48) sampleBuffer.shift();
+      if (sampleBuffer.length >= 16 && ts - lastChartUpdate >= 200) {
+        lastChartUpdate = ts;
+        updateAccelChart(sampleBuffer);
+        const res = computeStaLta(sampleBuffer);
+        if (res.detected && ts - lastTriggerAt >= 6000) {
+          lastTriggerAt = ts;
+          const verdict = classifyShakeEvent(sampleBuffer, res);
+          sampleBuffer = [];
+          if (!verdict.isEarthquake) {
+            document.getElementById('sensorStatus').textContent =
+              `AI Filtered False Alarm (${Math.round(verdict.confidence * 100)}%): ${verdict.reason}`;
+            return;
+          }
+          localTriggers += 1;
+          document.getElementById('sensorStatus').textContent =
+            `AI Earthquake Confirmed (${Math.round(verdict.confidence * 100)}%): ${verdict.reason} (${res.peakG.toFixed(4)}g)`;
+          renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+          triggerEmergencyUi(
+            'EARTHQUAKE SHAKING DETECTED',
+            `AI confirmed seismic tremor (${Math.round(verdict.confidence * 100)}% confidence, ${res.peakG.toFixed(4)}g). DROP, COVER, and HOLD ON.`
+          );
+        }
+      }
+    }
+
+    function renderMagChart(events) {
+      const emptyEl = document.getElementById('magEmptyState'), wrapEl = document.getElementById('magChartWrap');
+      if (!events.length) { emptyEl.style.display = 'block'; wrapEl.style.display = 'none'; return; }
+      emptyEl.style.display = 'none'; wrapEl.style.display = 'block';
+      const ctx = document.getElementById('magChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const ordered = [...events].slice(0, 15).reverse();
+      const labels = ordered.map(e => new Date(e.timeMs).toLocaleTimeString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+      const values = ordered.map(e => e.magnitude);
+      const colors = values.map(m => m >= 4.5 ? '#FFB59D' : (m >= 3.0 ? '#FCD663' : '#A8C7FA'));
+      if (magChartInstance) magChartInstance.destroy();
+      magChartInstance = new Chart(ctx, {
+        type: 'bar', data: { labels, datasets: [{ data: values, backgroundColor: colors, borderRadius: 8 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#C4C6D0', maxTicksLimit: 5 }, grid: { display: false } },
+            y: { beginAtZero: true, suggestedMax: 6, ticks: { color: '#C4C6D0' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+          }
+        }
+      });
+    }
+
+    function renderPredictChart(events) {
+      const ctx = document.getElementById('predictChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const days = [], counts = [], now = Date.now();
+      for (let d = 6; d >= 0; d--) {
+        const dayStart = now - (d + 1) * 86400000, dayEnd = now - d * 86400000;
+        days.push(new Date(dayEnd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+        const dayEvents = events.filter(e => e.timeMs >= dayStart && e.timeMs < dayEnd);
+        const dayEnergy = dayEvents.reduce((acc, e) => acc + Math.pow(10, 0.75 * Math.max(e.magnitude - 2.0, 0)), 0);
+        counts.push(Number(Math.min(100, 100 * (1 - Math.exp(-dayEnergy / 8))).toFixed(1)));
+      }
+      if (predictChartInstance) predictChartInstance.destroy();
+      predictChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels: days, datasets: [{ label: 'Energy Index', data: counts, borderColor: '#A8C7FA', backgroundColor: 'rgba(168,199,250,0.16)', fill: true, tension: 0.35, pointRadius: 4 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#C4C6D0' }, grid: { display: false } },
+            y: { beginAtZero: true, max: 100, ticks: { color: '#C4C6D0' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+          }
+        }
+      });
+    }
+
+    function updateAccelChart(samples) {
+      const ctx = document.getElementById('accelChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const mags = samples.map(s => Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z));
+      const mean = mags.reduce((a, b) => a + b, 0) / mags.length;
+      const dynG = mags.map(m => Number((Math.abs(m - mean) / 9.80665).toFixed(4)));
+      const labels = dynG.map((_, i) => `${i + 1}`);
+      if (!accelChartInstance) {
+        accelChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets: [{ data: dynG, borderColor: '#FFB59D', backgroundColor: 'rgba(255,181,157,0.16)', fill: true, tension: 0.35, pointRadius: 2 }] },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } },
+            scales: { x: { display: false }, y: { beginAtZero: true, ticks: { color: '#C4C6D0' }, grid: { color: 'rgba(255,255,255,0.08)' } } }
+          }
+        });
+      } else {
+        accelChartInstance.data.labels = labels; accelChartInstance.data.datasets[0].data = dynG; accelChartInstance.update();
+      }
+    }
+
+    function mergeEvents(localList, globalList) {
+      const seen = new Set(), out = [];
+      for (const ev of [...localList, ...globalList]) {
+        const key = ev.event_id || `${ev.latitude.toFixed(2)}_${ev.longitude.toFixed(2)}_${Math.round(ev.timeMs / 60000)}`;
+        if (!seen.has(key)) { seen.add(key); out.push(ev); }
+      }
+      return out;
+    }
+
+    function renderMap(events, recenter = false) {
+      if (typeof L === 'undefined' || currentLat === null || currentLon === null) return;
+      const centerKey = `${currentLat.toFixed(3)},${currentLon.toFixed(3)}`;
+      if (!mapInstance) {
+        mapInstance = L.map('quakeMap').setView([currentLat, currentLon], 6);
+        const makeTileLayer = (L.tileLayer && L.tileLayer.indiaBoundaryCorrected) ? L.tileLayer.indiaBoundaryCorrected : L.tileLayer;
+        makeTileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors (India Boundary Corrected)',
+          maxZoom: 18,
+          crossOrigin: 'anonymous'
+        }).addTo(mapInstance);
+        mapLayerGroup = L.layerGroup().addTo(mapInstance);
+        lastMapCenterKey = centerKey;
+      } else {
+        if (recenter || lastMapCenterKey !== centerKey) {
+          mapInstance.setView([currentLat, currentLon], 6);
+          lastMapCenterKey = centerKey;
+        }
+        mapLayerGroup.clearLayers();
+      }
+      mapMarkersById = {};
+      L.circle([currentLat, currentLon], { radius: 300000, color: '#A8C7FA', weight: 1.5, fillColor: '#A8C7FA', fillOpacity: 0.06 }).addTo(mapLayerGroup);
+      L.circleMarker([currentLat, currentLon], { radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#81C995', fillOpacity: 1 }).bindPopup('<b>Your Location</b>').addTo(mapLayerGroup);
+
+      events.forEach(q => {
+        const isFelt = q.magnitude >= 3.0;
+        if (isFelt) {
+          const depthFactor = Math.max(0.4, 1 - q.depthKm / 200);
+          const affectedRadiusM = Math.max(12000, Math.pow(2.2, q.magnitude) * 1100 * depthFactor);
+          L.circle([q.latitude, q.longitude], {
+            radius: affectedRadiusM, color: '#EF4444', weight: 1.5,
+            fillColor: '#EF4444', fillOpacity: q.magnitude >= 4.5 ? 0.30 : 0.16
+          }).addTo(mapLayerGroup);
+        } else {
+          // Highlight minor/foreshock earthquakes (M < 3.0) in amber/gold
+          const minorRadiusM = Math.max(5000, q.magnitude * 3500);
+          L.circle([q.latitude, q.longitude], {
+            radius: minorRadiusM, color: '#F59E0B', weight: 1.2,
+            fillColor: '#F59E0B', fillOpacity: 0.22
+          }).addTo(mapLayerGroup);
+        }
+        const marker = L.circleMarker([q.latitude, q.longitude], {
+          radius: Math.max(5, q.magnitude * 2.3),
+          color: isFelt ? '#FCA5A5' : '#FDE68A', weight: 1.5,
+          fillColor: isFelt ? '#EF4444' : '#F59E0B', fillOpacity: 0.92
+        }).bindPopup(
+          `<b>M ${q.magnitude.toFixed(1)} (${isFelt ? 'Significant' : 'Minor / Foreshock Watch'})</b> — ${escapeHtml(q.place)}<br>${formatDateTime(q.timeMs)}<br>Depth ${q.depthKm} km • Dist ${q.distanceKm} km`
+        ).addTo(mapLayerGroup);
+        mapMarkersById[q.event_id] = marker;
+      });
+    }
+
+    function toggleCustomApi() {
+      const isCustom = document.getElementById('providerSelect').value === 'CUSTOM';
+      document.getElementById('customApiUrl').style.display = isCustom ? 'block' : 'none';
+      document.getElementById('customApiKey').style.display = isCustom ? 'block' : 'none';
+    }
+    function saveApiSettings() {
+      const p = document.getElementById('providerSelect').value;
+      const u = document.getElementById('customApiUrl').value.trim();
+      const k = document.getElementById('customApiKey').value.trim();
+      if (p === 'CUSTOM') {
+        if (!u) { showToast('Please enter a Custom API URL'); return; }
+        if (!/^https?:\/\//i.test(u)) { showToast('URL must start with http:// or https://'); return; }
+      }
+      localStorage.setItem('qs_provider', p); localStorage.setItem('qs_custom_url', u); localStorage.setItem('qs_custom_key', k);
+      showToast(`Saved API provider: ${p}`);
+      loadDashboard(true);
+    }
+
+    async function handleMountModelFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const name = file.name;
+      const sizeKb = Math.round(file.size / 1024);
+      const lower = name.toLowerCase();
+
+      if (lower.endsWith('.json')) {
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (parsed && Array.isArray(parsed.features)) {
+            latestEvents = parseGeoJson(parsed, currentLat, currentLon);
+            lastLocalOk = true;
+            renderRiskSummary(true, 'LOCAL_FILE');
+            renderMagChart(latestEvents);
+            renderPredictChart(latestEvents);
+            document.getElementById('mapCountPill').textContent = `${latestEvents.length} local • ${globalEvents.length} global`;
+            document.getElementById('quakesHeaderTitle').textContent = `Recent Seismic Activity (${latestEvents.length} of ${latestEvents.length})`;
+            document.getElementById('quakeList').innerHTML = !latestEvents.length
+              ? '<div class="muted">No events in mounted GeoJSON file.</div>'
+              : latestEvents.slice(0, 50).map(q => `<div class="quake-row" onclick="focusQuakeOnMap('${escapeHtml(q.event_id)}')"><div class="mag-pill" style="background:#282A30;color:#E2E2E9;">${q.magnitude.toFixed(1)}</div><div style="flex:1;min-width:0;"><div style="font-weight:500;">${escapeHtml(q.place)}</div><div class="muted">${formatDateTime(q.timeMs)}</div></div></div>`).join('');
+            document.getElementById('mountedModelInfo').textContent = `Loaded seismic catalog: ${name} (${latestEvents.length} events)`;
+            showToast(`Loaded ${latestEvents.length} quakes from ${name}`);
+            return;
+          }
+          const weights = parsed.weights || parsed;
+          const numOr = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
+          mountedWeights = {
+            name,
+            energy_weight: numOr(weights.energy_weight, 0.55),
+            aftershock_weight: numOr(weights.aftershock_weight, 30),
+            sta_lta_threshold: numOr(weights.sta_lta_threshold, 3.8),
+            sta_lta_min_g: numOr(weights.sta_lta_min_g, 0.035)
+          };
+          localStorage.setItem('qs_mounted_model', JSON.stringify(mountedWeights));
+          document.getElementById('unmountModelBtn').style.display = 'inline-flex';
+          document.getElementById('mountedModelInfo').textContent =
+            `Mounted JSON model: ${name} (${sizeKb} KB) — active in risk & STA/LTA engine.`;
+          renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+          showToast(`Mounted ${name}`);
+        } catch (_) {
+          showToast('Invalid JSON model file');
+        }
+        return;
+      }
+
+      // Inspect binary header (e.g., GGUF / TFLite) without loading huge multi-GB blobs into RAM
+      const slice = await file.slice(0, 16).arrayBuffer();
+      const magic = new TextDecoder().decode(new Uint8Array(slice).slice(0, 4));
+      const formatLabel = magic === 'GGUF' ? 'GGUF LM' : (lower.endsWith('.tflite') ? 'TFLite' : 'Binary Model');
+      mountedWeights = { name, format: formatLabel, sizeKb };
+      localStorage.setItem('qs_mounted_model', JSON.stringify(mountedWeights));
+      document.getElementById('unmountModelBtn').style.display = 'inline-flex';
+      document.getElementById('mountedModelInfo').textContent =
+        `Mounted ${formatLabel}: ${name} (${(sizeKb / 1024).toFixed(1)} MB). Tip: For full GGUF chat inference, run it in Ollama/llama.cpp & pick "Local Server" above.`;
+      showToast(`Mounted ${name}`);
+    }
+
+    function unmountModelFile() {
+      mountedWeights = null;
+      localStorage.removeItem('qs_mounted_model');
+      document.getElementById('localModelFileInput').value = '';
+      document.getElementById('unmountModelBtn').style.display = 'none';
+      document.getElementById('mountedModelInfo').textContent = 'No external model file mounted.';
+      renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+      showToast('Model unmounted');
+    }
+
+    let fetchModelsTimer = null;
+    let latestFetchModelsId = 0;
+    let activeFetchModelsPromise = null;
+
+    function getAiKeysMap() {
+      try { return JSON.parse(localStorage.getItem('qs_ai_keys') || '{}'); } catch (_) { return {}; }
+    }
+    function saveAiKeyForMode(mode, key) {
+      const m = getAiKeysMap(); m[mode] = key; localStorage.setItem('qs_ai_keys', JSON.stringify(m));
+    }
+
+    function toggleAiMode() {
+      const mode = document.getElementById('aiModeSelect').value;
+      const isLocal = mode === 'LOCAL';
+      document.getElementById('localModelBox').style.display = isLocal ? 'block' : 'none';
+      document.getElementById('aiApiBox').style.display = isLocal ? 'none' : 'block';
+      document.getElementById('aiApiUrl').style.display = (mode === 'CUSTOM_AI' || mode === 'LOCAL_SERVER') ? 'block' : 'none';
+      if (!isLocal) {
+        const prevMode = document.getElementById('aiModelSelect').dataset.mode;
+        if (prevMode && prevMode !== mode) {
+          document.getElementById('aiManualModelInput').value = '';
+          if (mode === 'LOCAL_SERVER') {
+            document.getElementById('aiApiUrl').value = localStorage.getItem('qs_local_srv_url') || 'http://127.0.0.1:11434/v1/chat/completions';
+          } else if (mode === 'CUSTOM_AI') {
+            document.getElementById('aiApiUrl').value = localStorage.getItem('qs_ai_url') || '';
+          }
+        }
+        const savedKeys = getAiKeysMap();
+        document.getElementById('aiApiKey').value = savedKeys[mode] ?? '';
+
+        const hasKeyOrLocal = mode === 'LOCAL_SERVER' || Boolean(document.getElementById('aiApiKey').value.trim());
+        if (prevMode && prevMode !== mode) {
+          document.getElementById('aiModelSelect').innerHTML = hasKeyOrLocal
+            ? '<option value="">Fetching models...</option>'
+            : '<option value="">Enter API Key to fetch models...</option>';
+        }
+        document.getElementById('aiModelSelect').dataset.mode = mode;
+        if (hasKeyOrLocal) activeFetchModelsPromise = fetchAiModels(false);
+      }
+    }
+
+    function scheduleFetchAiModels() {
+      const mode = document.getElementById('aiModeSelect').value;
+      saveAiKeyForMode(mode, document.getElementById('aiApiKey').value.trim());
+      clearTimeout(fetchModelsTimer);
+      fetchModelsTimer = setTimeout(() => {
+        if (mode === 'LOCAL_SERVER' || document.getElementById('aiApiKey').value.trim().length >= 10) {
+          activeFetchModelsPromise = fetchAiModels(false);
+        }
+      }, 600);
+    }
+
+    async function fetchAiModels(userTriggered = false) {
+      const mode = document.getElementById('aiModeSelect').value;
+      const key = document.getElementById('aiApiKey').value.trim();
+      const customUrl = document.getElementById('aiApiUrl').value.trim();
+      const sel = document.getElementById('aiModelSelect');
+      const statusEl = document.getElementById('modelStatus');
+      if (mode === 'LOCAL') return;
+      if (mode !== 'LOCAL_SERVER' && mode !== 'CUSTOM_AI' && !key) {
+        if (userTriggered) showToast('Enter your AI API Key first'); return;
+      }
+
+      const fetchId = ++latestFetchModelsId;
+      statusEl.textContent = `Fetching available ${mode} models...`;
+      try {
+        let models = [];
+        if (mode === 'GEMINI') {
+          const data = await fetchApiJson(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, '');
+          const exclude = /embedding|aqa|imagen|veo|tts|image|audio|robotics|computer-use|gemma/i;
+          models = (data.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => String(m.name || '').replace(/^models\//, ''))
+            .filter(id => id && !exclude.test(id));
+          const scoreGemini = id => (/gemini-3/i.test(id) ? 300 : /gemini-flash-latest|gemini-pro-latest/i.test(id) ? 250 : /gemini-2\.5/i.test(id) ? 200 : 100) + (/flash/i.test(id) ? 30 : 0) + (!/preview|exp/i.test(id) ? 20 : 0);
+          models.sort((a, b) => scoreGemini(b) - scoreGemini(a));
+        } else {
+          let modelsUrl = '';
+          if (mode === 'OPENAI') modelsUrl = 'https://api.openai.com/v1/models';
+          else if (mode === 'GROQ') modelsUrl = 'https://api.groq.com/openai/v1/models';
+          else if (customUrl) {
+            modelsUrl = customUrl.replace(/\/chat\/completions\/?$/i, '/models');
+            if (modelsUrl === customUrl && !/\/models\/?$/i.test(modelsUrl)) modelsUrl = customUrl.replace(/\/+$/, '') + '/models';
+          }
+          if (!modelsUrl) throw new Error('Enter Endpoint URL first');
+          const data = await fetchApiJson(modelsUrl, key);
+          const excludeChat = /embedding|whisper|tts|dall-e|image|sora|guard|moderation|babbage|davinci|realtime|audio|transcribe/i;
+          models = (data.data || data.models || [])
+            .map(m => typeof m === 'string' ? m : (m.id || m.name || ''))
+            .filter(id => id && !excludeChat.test(id));
+          const scoreChat = id => (/gpt-4o-mini|llama-3\.3|llama-3\.1/i.test(id) ? 200 : /gpt-4o|gpt-4|llama/i.test(id) ? 100 : 0);
+          models.sort((a, b) => scoreChat(b) - scoreChat(a));
+        }
+
+        if (fetchId !== latestFetchModelsId || document.getElementById('aiModeSelect').value !== mode) return;
+        if (!models.length) throw new Error('No chat models returned');
+        const saved = localStorage.getItem('qs_ai_model');
+        sel.innerHTML = models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        if (saved && models.includes(saved)) sel.value = saved;
+        else if (sel.value) localStorage.setItem('qs_ai_model', sel.value);
+        statusEl.textContent = `Loaded ${models.length} ${mode} models.`;
+        if (userTriggered) showToast(`Fetched ${models.length} models`);
+      } catch (err) {
+        if (fetchId !== latestFetchModelsId) return;
+        statusEl.textContent = `Could not fetch ${mode} models: ${err.message} (you can type a model name below).`;
+      }
+    }
+
+    async function postJsonNativeOrFetch(url, headers, bodyObj) {
+      const bodyStr = JSON.stringify(bodyObj);
+      if (window.AndroidBridge && window.AndroidBridge.httpPost) {
+        const raw = window.AndroidBridge.httpPost(url, JSON.stringify(headers || {}), bodyStr);
+        const parsed = JSON.parse(raw);
+        if (!parsed.ok) throw new Error(parsed.status ? `HTTP ${parsed.status}: ${String(parsed.body || '').slice(0, 140)}` : (parsed.body || 'Network error'));
+        return JSON.parse(parsed.body);
+      }
+      const ctrl = new AbortController(), id = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers || {}), body: bodyStr, signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally { clearTimeout(id); }
+    }
+
+    async function saveAndRunAiApi() {
+      const mode = document.getElementById('aiModeSelect').value;
+      const key = document.getElementById('aiApiKey').value.trim();
+      const manualModel = document.getElementById('aiManualModelInput').value.trim();
+      let model = manualModel || document.getElementById('aiModelSelect').value;
+      const customUrl = document.getElementById('aiApiUrl').value.trim();
+      if (mode !== 'LOCAL' && mode !== 'LOCAL_SERVER' && mode !== 'CUSTOM_AI' && !key) {
+        showToast('Please enter your AI API Key'); return;
+      }
+      if ((mode === 'CUSTOM_AI' || mode === 'LOCAL_SERVER') && !/^https?:\/\//i.test(customUrl)) {
+        showToast('Enter a valid http:// or https:// endpoint'); return;
+      }
+      if (!model) {
+        await fetchAiModels(false);
+        model = document.getElementById('aiModelSelect').value;
+      }
+      if (!model) { showToast('Select or type a model name'); return; }
+      localStorage.setItem('qs_ai_mode', mode);
+      saveAiKeyForMode(mode, key);
+      localStorage.setItem('qs_ai_model', model);
+      localStorage.setItem('qs_ai_url', customUrl);
+      await runAiPredictionIfEnabled(true);
+    }
+
+    async function runAiPredictionIfEnabled(userTriggered = false) {
+      const mode = document.getElementById('aiModeSelect').value;
+      const outEl = document.getElementById('pAiAnalysis');
+      const statusEl = document.getElementById('modelStatus');
+      if (mode === 'LOCAL') {
+        const f = predictSeismicRiskOnDevice(latestEvents, localTriggers, simulatedTriggers);
+        const nearestGlobal = [...globalEvents]
+          .map(e => Object.assign({}, e, { dist: haversineKm(currentLat, currentLon, e.latitude, e.longitude) }))
+          .sort((a, b) => a.dist - b.dist)[0];
+
+        const locName = currentPlaceLabel || `${currentLat?.toFixed(2)}, ${currentLon?.toFixed(2)}`;
+        const localLine = latestEvents.length
+          ? `${latestEvents.length} local earthquakes (max M${Math.max(...latestEvents.map(e => e.magnitude)).toFixed(1)}, closest ${Math.min(...latestEvents.map(e => e.distanceKm)).toFixed(0)} km away) in the past 7 days.`
+          : `0 M1.5+ earthquakes within 300 km of ${locName} in the past 7 days.`;
+        const globalLine = nearestGlobal
+          ? `Nearest significant global activity: M${nearestGlobal.magnitude.toFixed(1)} (${nearestGlobal.place}, ${Math.round(nearestGlobal.dist)} km away).`
+          : '';
+        const ggufNote = (mountedWeights && mountedWeights.format === 'GGUF LM')
+          ? `\n\n[Mounted ${mountedWeights.name}: Ready for Ollama/llama.cpp local server; above analysis was computed by the on-device Statistical Seismic Engine.]`
+          : '';
+
+        outEl.innerHTML =
+          `<b>${escapeHtml(f.level)} RISK (${f.riskScore.toFixed(1)}/100) — ${escapeHtml(locName)}</b><br>` +
+          `${escapeHtml(localLine)} ${escapeHtml(globalLine)}<br><br>` +
+          `<b>24h Forecast:</b> ${(f.prob24 * 100).toFixed(1)}% chance of M3.0+ activity ` +
+          `(${(f.prob7d * 100).toFixed(1)}% in 7d, expected max ~M${f.expectedMaxMag.toFixed(1)}).<br>` +
+          `<b>Action:</b> ${escapeHtml(f.actions[0])}` +
+          (ggufNote ? `<br><span class="muted">${escapeHtml(ggufNote)}</span>` : '');
+
+        if (userTriggered) showToast('On-device seismic forecast updated');
+        return;
+      }
+      const key = document.getElementById('aiApiKey').value.trim();
+      if (mode !== 'LOCAL_SERVER' && mode !== 'CUSTOM_AI' && !key) {
+        if (userTriggered) showToast('Enter an API Key in the API tab first');
+        return;
+      }
+      const sel = document.getElementById('aiModelSelect');
+      if (!document.getElementById('aiManualModelInput').value.trim() && sel.options.length <= 1) {
+        if (activeFetchModelsPromise) await activeFetchModelsPromise.catch(() => {});
+        else await fetchAiModels(false).catch(() => {});
+      }
+      const model = document.getElementById('aiManualModelInput').value.trim() || sel.value;
+      if (!model) return;
+      const customUrl = document.getElementById('aiApiUrl').value.trim();
+
+      const summaryLines = latestEvents.slice(0, 8).map(e => `M${e.magnitude.toFixed(1)} at ${e.distanceKm}km (${e.place})`).join('; ') || 'No M1.5+ events in 7d';
+      const prompt = `Location: ${currentPlaceLabel || 'Unknown'} (${currentLat}, ${currentLon}). Recent 7d earthquakes within 300km (${latestEvents.length} total): ${summaryLines}. Give a concise 2-sentence earthquake hazard & preparedness summary.`;
+
+      const callModelOnce = async (cand) => {
+        if (mode === 'GEMINI') {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cand)}:generateContent?key=${encodeURIComponent(key)}`;
+          const data = await postJsonNativeOrFetch(url, {}, { contents: [{ parts: [{ text: prompt }] }] });
+          return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+        const endpoints = {
+          OPENAI: 'https://api.openai.com/v1/chat/completions',
+          GROQ: 'https://api.groq.com/openai/v1/chat/completions',
+          LOCAL_SERVER: customUrl || 'http://127.0.0.1:11434/v1/chat/completions',
+          CUSTOM_AI: customUrl
+        };
+        const hdrs = key ? { 'Authorization': `Bearer ${key}` } : {};
+        const tokenField = (mode === 'OPENAI' && /^(o1|o3|o4|gpt-5)/i.test(cand))
+          ? { max_completion_tokens: 180 } : { max_tokens: 180 };
+        const data = await postJsonNativeOrFetch(endpoints[mode], hdrs, Object.assign({
+          model: cand, messages: [{ role: 'user', content: prompt }]
+        }, tokenField));
+        return data?.choices?.[0]?.message?.content || '';
+      };
+
+      if (userTriggered) {
+        statusEl.textContent = `Running ${mode} (${model})...`;
+        outEl.textContent = `Running ${mode} (${model})...`;
+      }
+      try {
+        const candidates = [model, ...[...sel.options].map(o => o.value).filter(v => v && v !== model)].slice(0, 6);
+        let text = '', usedModel = model, lastErr = null;
+        for (const cand of candidates) {
+          try {
+            const out = await callModelOnce(cand);
+            if (out) { text = out; usedModel = cand; break; }
+          } catch (e) {
+            lastErr = e;
+            if (!/404|400|no longer available|not found|not a chat model|deprecated/i.test(String(e.message || ''))) throw e;
+          }
+        }
+        if (!text) throw (lastErr || new Error('Empty AI response'));
+        if (usedModel !== model) {
+          sel.value = usedModel;
+          document.getElementById('aiManualModelInput').value = '';
+          localStorage.setItem('qs_ai_model', usedModel);
+        }
+        outEl.textContent = text.trim();
+        statusEl.textContent = `Connected to ${mode} (${usedModel})! See Predict tab.`;
+        if (userTriggered) showToast(`AI prediction updated (${usedModel})`);
+      } catch (err) {
+        statusEl.textContent = `AI API Error (${mode}): ${err.message}`;
+        outEl.textContent = `Offline/API fallback — using local Gutenberg-Richter model. (${err.message})`;
+        if (userTriggered) showToast(`AI API failed: ${err.message}`);
+      }
+    }
+
+    function renderDownloadableModels() {
+      let specs = { ramGb: Number(navigator.deviceMemory || 4), cores: Number(navigator.hardwareConcurrency || 4), abi: 'arm64-v8a', device: 'Your Device' };
+      if (window.AndroidBridge && window.AndroidBridge.getDeviceSpecs) {
+        try { specs = JSON.parse(window.AndroidBridge.getDeviceSpecs()); } catch (_) {}
+      }
+      document.getElementById('deviceSpecsBanner').textContent =
+        `Device: ${specs.device} • ${specs.ramGb} GB RAM • ${specs.cores} CPU cores (${specs.abi})`;
+
+      let recId = 'llama-3.2-1b';
+      if (specs.ramGb >= 8) recId = 'gemma-2-2b';
+      else if (specs.ramGb >= 6) recId = 'qwen-2.5-1.5b';
+      else if (specs.ramGb >= 4) recId = 'llama-3.2-1b';
+      else recId = 'smollm2-360m';
+
+      const catalog = [
+        {
+          id: 'seismic-aftershock-v2',
+          name: 'Aftershock Hazard Pack v2 (On-Device JSON)',
+          size: '18 KB',
+          minRam: 0.5,
+          type: 'json',
+          weights: { energy_weight: 0.62, aftershock_weight: 34, sta_lta_threshold: 3.6, sta_lta_min_g: 0.03 }
+        },
+        {
+          id: 'smollm2-360m',
+          name: 'SmolLM2 360M Instruct (GGUF Q4_K_M)',
+          size: '270 MB',
+          minRam: 2,
+          type: 'gguf',
+          fileName: 'SmolLM2-360M-Instruct-Q4_K_M.gguf',
+          url: 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf'
+        },
+        {
+          id: 'llama-3.2-1b',
+          name: 'Meta Llama 3.2 1B Instruct (GGUF Q4_K_M)',
+          size: '808 MB',
+          minRam: 4,
+          type: 'gguf',
+          fileName: 'Llama-3.2-1B-Instruct-Q4_K_M.gguf',
+          url: 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf'
+        },
+        {
+          id: 'qwen-2.5-1.5b',
+          name: 'Qwen 2.5 1.5B Instruct (GGUF Q4_K_M)',
+          size: '1.1 GB',
+          minRam: 6,
+          type: 'gguf',
+          fileName: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+          url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf'
+        },
+        {
+          id: 'gemma-2-2b',
+          name: 'Google Gemma 2 2B Instruct (GGUF Q4_K_M)',
+          size: '1.7 GB',
+          minRam: 8,
+          type: 'gguf',
+          fileName: 'gemma-2-2b-it-Q4_K_M.gguf',
+          url: 'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf'
+        }
+      ];
+
+      document.getElementById('downloadableModelsList').innerHTML = catalog.map(m => {
+        const isRec = m.id === recId;
+        const tooHeavy = specs.ramGb < m.minRam;
+        const badge = isRec
+          ? `<span class="m3-chip" style="background:#802805; color:#FFDBD0; font-size:0.7rem; padding:3px 10px;">Recommended for Your Device</span>`
+          : (tooHeavy ? `<span class="muted" style="color:#FFB4AB;">Needs ${m.minRam}+ GB RAM</span>` : '');
+        const btnLabel = m.type === 'json' ? 'Install &amp; Mount' : 'Download GGUF';
+        return `<div style="background:var(--surface-high); border-radius:16px; padding:12px 14px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.92rem;">${escapeHtml(m.name)}</strong>
+            ${badge}
+          </div>
+          <div class="muted" style="margin:4px 0 10px;">Size: ${m.size} • Min RAM: ${m.minRam} GB</div>
+          <button class="m3-btn-tonal" style="width:100%;" onclick="downloadCatalogModel('${m.id}')">${btnLabel}</button>
+        </div>`;
+      }).join('');
+      window._modelCatalog = catalog;
+    }
+
+    function downloadCatalogModel(id) {
+      const m = (window._modelCatalog || []).find(x => x.id === id);
+      if (!m) return;
+      if (m.type === 'json') {
+        mountedWeights = Object.assign({ name: m.name }, m.weights);
+        localStorage.setItem('qs_mounted_model', JSON.stringify(mountedWeights));
+        document.getElementById('unmountModelBtn').style.display = 'inline-flex';
+        document.getElementById('mountedModelInfo').textContent = `Mounted: ${m.name} (${m.size}) — active on-device.`;
+        renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+        runAiPredictionIfEnabled(false);
+        showToast(`Installed & mounted ${m.name}`);
+        return;
+      }
+      if (window.AndroidBridge && window.AndroidBridge.downloadModelFile) {
+        const res = window.AndroidBridge.downloadModelFile(m.url, m.fileName);
+        if (res === 'OK') {
+          showToast(`Downloading ${m.fileName} to Downloads folder...`);
+          document.getElementById('modelStatus').textContent =
+            `Downloading ${m.fileName} via Android DownloadManager. Once finished, tap "Mount Model File" or load it in Ollama/llama.cpp.`;
+        } else {
+          showToast(`Download error: ${res}`);
+        }
+      } else {
+        window.open(m.url, '_blank');
+      }
+    }
+
+    function activateModel() {
+      const sel = document.getElementById('modelSelect');
+      mountedWeights = null;
+      localStorage.removeItem('qs_mounted_model');
+      document.getElementById('unmountModelBtn').style.display = 'none';
+      document.getElementById('mountedModelInfo').textContent = 'No external model file mounted.';
+      localStorage.setItem('qs_ai_mode', 'LOCAL');
+      localStorage.setItem('qs_model', sel.value);
+      document.getElementById('aiModeSelect').value = 'LOCAL';
+      toggleAiMode();
+      document.getElementById('modelStatus').textContent = `Active: ${sel.options[sel.selectedIndex].text} (No API needed)`;
+      runAiPredictionIfEnabled(false);
+      renderRiskSummary(lastLocalOk, getBaseApiUrl().label);
+      showToast('Local model activated');
+    }
+
+    (function restoreSettings() {
+      const p = localStorage.getItem('qs_provider'), u = localStorage.getItem('qs_custom_url'), k = localStorage.getItem('qs_custom_key');
+      const m = localStorage.getItem('qs_model'), aiMode = localStorage.getItem('qs_ai_mode');
+      const aiModel = localStorage.getItem('qs_ai_model'), aiUrl = localStorage.getItem('qs_ai_url');
+      try {
+        const mw = JSON.parse(localStorage.getItem('qs_mounted_model') || 'null');
+        if (mw && mw.name) {
+          mountedWeights = mw;
+          document.getElementById('unmountModelBtn').style.display = 'inline-flex';
+          document.getElementById('mountedModelInfo').textContent = `Mounted: ${mw.name}`;
+        }
+      } catch (_) {}
+      if (p) document.getElementById('providerSelect').value = p;
+      if (u) document.getElementById('customApiUrl').value = u;
+      if (k) document.getElementById('customApiKey').value = k;
+      if (m && [...document.getElementById('modelSelect').options].some(o => o.value === m)) document.getElementById('modelSelect').value = m;
+      if (aiMode) document.getElementById('aiModeSelect').value = aiMode;
+      if (aiUrl) document.getElementById('aiApiUrl').value = aiUrl;
+      if (aiModel) {
+        const sel = document.getElementById('aiModelSelect');
+        sel.innerHTML = `<option value="${escapeHtml(aiModel)}">${escapeHtml(aiModel)}</option>`;
+        sel.value = aiModel;
+      }
+      toggleCustomApi();
+      toggleAiMode();
+      renderDownloadableModels();
+      loadCalibration();
+    })();
+
+    window.onNativeLocation = async function(lat, lon) {
+      if (manualLocationActive) return;
+      currentLat = lat; currentLon = lon;
+      currentPlaceLabel = (await reverseGeocodeLabel(lat, lon)) || 'GPS';
+      loadDashboard(false);
+    };
+    window.onNativeAccel = function(ts, x, y, z) { pushAccelSample(ts, x, y, z); };
+
+    detectLocation(true);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>QuakeSense AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* Material 3 Dark Tonal Palette */
+      --md-sys-color-background: #111318;
+      --md-sys-color-surface: #111318;
+      --md-sys-color-surface-container-low: #191C22;
+      --md-sys-color-surface-container: #1D2026;
+      --md-sys-color-surface-container-high: #282A30;
+      --md-sys-color-surface-container-highest: #33353B;
+      --md-sys-color-on-surface: #E2E2E9;
+      --md-sys-color-on-surface-variant: #C4C6D0;
+      --md-sys-color-outline: #8E9099;
+      --md-sys-color-outline-variant: #44474F;
+
+      --md-sys-color-primary: #FFB59D;
+      --md-sys-color-on-primary: #5D1900;
+      --md-sys-color-primary-container: #802805;
+      --md-sys-color-on-primary-container: #FFDBD0;
+
+      --md-sys-color-secondary-container: #3D4758;
+      --md-sys-color-on-secondary-container: #D8E2F7;
+
+      --md-sys-color-error: #FFB4AB;
+      --md-sys-color-error-container: #93000A;
+      --md-sys-color-on-error-container: #FFDAD6;
+
+      --risk-low: #81C995;
+      --risk-moderate: #A8C7FA;
+      --risk-elevated: #FCD663;
+      --risk-high: #FFB59D;
+      --risk-critical: #FFB4AB;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+      background: var(--md-sys-color-background);
+      color: var(--md-sys-color-on-surface);
+      padding-bottom: 88px; /* space for M3 NavigationBar */
+    }
+
+    .material-symbols-rounded {
+      font-family: 'Material Symbols Rounded';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 22px;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* M3 Top App Bar */
+    .top-app-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(17, 19, 24, 0.92);
+      backdrop-filter: blur(12px);
+      padding: 14px 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .app-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .app-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .app-title { font-size: 1.25rem; font-weight: 500; letter-spacing: 0; margin: 0; }
+    .app-subtitle {
+      font-size: 0.78rem; color: var(--md-sys-color-on-surface-variant);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 8px 16px 16px; }
+
+    /* M3 Search Bar */
+    .m3-search-bar {
+      background: var(--md-sys-color-surface-container-high);
+      border-radius: 28px;
+      padding: 6px 8px 6px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .m3-search-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--md-sys-color-on-surface);
+      font-size: 0.95rem;
+      min-width: 0;
+    }
+    .m3-search-bar input::placeholder { color: var(--md-sys-color-on-surface-variant); }
+
+    /* M3 Buttons */
+    .m3-btn-filled {
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      border: none;
+      border-radius: 20px;
+      padding: 10px 18px;
+      font-weight: 500;
+      font-size: 0.875rem;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: filter 0.15s;
+    }
+    .m3-btn-tonal {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      border: none;
+      border-radius: 20px;
+      padding: 10px 16px;
+      font-weight: 500;
+      font-size: 0.875rem;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .m3-btn-icon {
+      width: 40px; height: 40px; border-radius: 20px;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      border: none; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .m3-btn-icon:hover { background: rgba(255,255,255,0.08); }
+    .m3-btn-filled:hover, .m3-btn-tonal:hover { filter: brightness(1.06); }
+
+    /* M3 Cards */
+    .m3-card {
+      background: var(--md-sys-color-surface-container);
+      border-radius: 24px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .m3-card-elevated {
+      background: var(--md-sys-color-surface-container-low);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+      border-radius: 20px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+    }
+
+    /* Risk Hero */
+    .risk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .m3-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .risk-score-big { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+    .risk-score-sub { font-size: 0.85rem; color: var(--md-sys-color-on-surface-variant); }
+
+    /* M3 Linear Progress */
+    .m3-progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-highest);
+      overflow: hidden;
+      margin: 14px 0;
+    }
+    .m3-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+    @media (min-width: 540px) {
+      .stat-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-tile {
+      background: var(--md-sys-color-surface-container-high);
+      border-radius: 18px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--md-sys-color-on-surface-variant); }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+
+    .section-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--md-sys-color-primary);
+      margin: 12px 0 8px;
+      letter-spacing: 0.2px;
+    }
+
+    .action-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 6px 0; font-size: 0.9rem;
+      color: var(--md-sys-color-on-surface);
+    }
+
+    /* M3 Switch */
+    .m3-switch-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .m3-switch {
+      position: relative; width: 52px; height: 32px; flex-shrink: 0;
+      background: var(--md-sys-color-surface-container-highest);
+      border: 2px solid var(--md-sys-color-outline);
+      border-radius: 999px; cursor: pointer; transition: all 0.2s;
+    }
+    .m3-switch::after {
+      content: ""; position: absolute; top: 4px; left: 4px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--md-sys-color-outline); transition: all 0.2s;
+    }
+    .m3-switch.on {
+      background: var(--md-sys-color-primary);
+      border-color: var(--md-sys-color-primary);
+    }
+    .m3-switch.on::after {
+      left: 24px;
+      background: var(--md-sys-color-on-primary);
+    }
+
+    /* Quake List */
+    .quake-row {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+    .quake-row:last-child { border-bottom: none; }
+    .mag-pill {
+      width: 46px; height: 46px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 1rem; flex-shrink: 0;
+    }
+
+    /* M3 TextField & Select */
+    .m3-field {
+      width: 100%;
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .m3-field:focus { border-color: var(--md-sys-color-primary); }
+
+    /* M3 Bottom Navigation Bar */
+    .m3-nav-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+      height: 76px;
+      background: var(--md-sys-color-surface-container);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex; justify-content: space-around; align-items: center;
+      padding: 6px 12px;
+    }
+    .nav-dest {
+      flex: 1; max-width: 120px;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: none; border: none; color: var(--md-sys-color-on-surface-variant);
+      cursor: pointer; padding: 4px 0;
+    }
+    .nav-indicator {
+      width: 64px; height: 32px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    .nav-dest.active { color: var(--md-sys-color-on-surface); font-weight: 600; }
+    .nav-dest.active .nav-indicator {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+    .nav-label { font-size: 0.75rem; }
+
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .muted { color: var(--md-sys-color-on-surface-variant); font-size: 0.84rem; }
+    #quakeMap {
+      width: 100%;
+      height: 400px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #191C22;
+      position: relative;
+      z-index: 1;
+    }
+    #quakeMap .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+    }
+    .chart-wrap {
+      position: relative;
+      height: 190px;
+      width: 100%;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-app-bar">
+    <div class="app-title-wrap">
+      <div class="app-icon">
+        <span class="material-symbols-rounded">crisis_alert</span>
+      </div>
+      <div style="min-width:0;">
+        <h1 class="app-title">QuakeSense AI</h1>
+        <div class="app-subtitle" id="locLabel">Detecting live GPS...</div>
+      </div>
+    </div>
+    <button class="m3-btn-icon" onclick="loadDashboard()" title="Refresh">
+      <span class="material-symbols-rounded">refresh</span>
+    </button>
+  </header>
+
+  <main class="container">
+    <!-- Location Search Bar -->
+    <div class="m3-search-bar">
+      <span class="material-symbols-rounded" style="color:var(--md-sys-color-on-surface-variant)">search</span>
+      <input id="manualLocInput" type="text" placeholder="Enter city or lat, lon"
+             onkeydown="if(event.key==='Enter') applyManualLocation()" />
+      <button class="m3-btn-icon" onclick="detectLocation(false)" title="Use Live GPS">
+        <span class="material-symbols-rounded">my_location</span>
+      </button>
+      <button class="m3-btn-filled" onclick="applyManualLocation()">Set</button>
+    </div>
+
+    <div id="alertBanner" class="alert-banner">
+      <span class="material-symbols-rounded">warning</span>
+      <span id="alertBannerText"></span>
+    </div>
+
+    <!-- TAB 1: MONITOR -->
+    <section id="tab-monitor" class="tab-page active">
+      <div class="m3-card m3-card-elevated">
+        <div class="risk-top">
+          <span id="riskBadge" class="m3-chip" style="background:#282A30;">LOADING...</span>
+          <div>
+            <span id="riskScore" class="risk-score-big">--</span>
+            <span class="risk-score-sub">/ 100</span>
+          </div>
+        </div>
+        <div class="m3-progress-track">
+          <div id="riskBar" class="m3-progress-fill" style="width:0%; background:var(--md-sys-color-primary);"></div>
+        </div>
+        <p id="advisoryText" style="margin:0; line-height:1.45;">
+          Fetching live seismic catalog and AI hazard forecast...
+        </p>
+
+        <div class="stat-grid">
+          <div class="stat-tile">
+            <div class="stat-label">24h Quake Prob</div>
+            <div class="stat-value" id="mAftershock">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">b-value</div>
+            <div class="stat-value" id="mBval">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">7d Quakes</div>
+            <div class="stat-value" id="mCount">--</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Phone Triggers</div>
+            <div class="stat-value" id="mTriggers">--</div>
+          </div>
+        </div>
+
+        <div class="section-title">Recommended Safety Actions</div>
+        <div id="actionsList"></div>
+      </div>
+
+      <div class="m3-card">
+        <div class="m3-switch-row" style="margin-bottom:10px;">
+          <div style="min-width:0;">
+            <div style="font-weight:500; font-size:1rem;">Phone Accelerometer Monitor</div>
+            <div class="muted" id="sensorStatus">Ready — real-time STA/LTA P-wave detection</div>
+          </div>
+          <div id="motionSwitch" class="m3-switch" onclick="toggleMotion()" role="switch" aria-checked="false"></div>
+        </div>
+        <div class="chart-wrap" style="height:140px; margin-bottom:12px;">
+          <canvas id="accelChart"></canvas>
+        </div>
+        <button class="m3-btn-tonal" style="width:100%; justify-content:center;" onclick="simulatePWave()">
+          <span class="material-symbols-rounded">sensors</span>
+          Simulate P-Wave Trigger
+        </button>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">Recent Earthquake Magnitudes (7d)</div>
+        <div class="chart-wrap">
+          <canvas id="magChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MAP -->
+    <section id="tab-map" class="tab-page">
+      <div class="m3-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:1rem;">Seismic Hazard Map (300 km radius)</strong>
+          <span class="muted" id="mapCountPill">0 events</span>
+        </div>
+        <div id="quakeMap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QUAKES -->
+    <section id="tab-quakes" class="tab-page">
+      <div class="m3-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:1rem;">Nearby Seismic Activity (7d)</strong>
+          <span class="muted" id="sourcePill">USGS_LIVE</span>
+        </div>
+        <div id="quakeList" class="muted">Loading earthquakes...</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: API & MODELS -->
+    <section id="tab-settings" class="tab-page">
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">Seismic Data API</div>
+        <select id="providerSelect" class="m3-field" onchange="toggleCustomApi()">
+          <option value="USGS">USGS Live API (Default)</option>
+          <option value="EMSC">EMSC European-Med API</option>
+          <option value="CUSTOM">Custom Seismic API</option>
+        </select>
+        <input id="customApiUrl" class="m3-field" type="text" placeholder="Custom API URL (FDSNWS GeoJSON)" style="display:none;" />
+        <input id="customApiKey" class="m3-field" type="password" placeholder="API Key (optional)" style="display:none;" />
+        <button class="m3-btn-filled" onclick="saveApiSettings()">
+          <span class="material-symbols-rounded">save</span>
+          Save API Settings
+        </button>
+      </div>
+
+      <div class="m3-card">
+        <div class="section-title" style="margin-top:0;">AI Prediction &amp; Free Downloadable LM Models</div>
+        <select id="modelSelect" class="m3-field"></select>
+        <button class="m3-btn-tonal" style="width:100%; justify-content:center;" onclick="downloadSelectedModel()">
+          <span class="material-symbols-rounded">download</span>
+          Download / Activate Model
+        </button>
+        <div class="muted" id="modelStatus" style="margin-top:10px;">Loading available AI models...</div>
+        <div class="section-title" style="margin-top:16px;">Free Local LM Options (No API Key Needed)</div>
+        <div class="muted" style="line-height:1.5;">
+          • <b>Llama 3.2 1B</b> (~0.8 GB) — <code>ollama pull llama3.2:1b</code> (Best for phones)<br>
+          • <b>Qwen 2.5 1.5B</b> (~1.0 GB) — <code>ollama pull qwen2.5:1.5b</code> (Multilingual)<br>
+          • <b>Gemma 2 2B</b> (~1.6 GB) — <code>ollama pull gemma2:2b</code> (Fast advisories)<br>
+          • <b>Phi-3.5 Mini 3.8B</b> (~2.2 GB) — <code>ollama pull phi3.5</code> (Detailed analysis)
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Material 3 Bottom Navigation Bar -->
+  <nav class="m3-nav-bar">
+    <button class="nav-dest active" onclick="switchTab('monitor', this)">
+      <div class="nav-indicator"><span class="material-symbols-rounded">radar</span></div>
+      <span class="nav-label">Monitor</span>
+    </button>
+    <button class="nav-dest" onclick="switchTab('map', this)">
+      <div class="nav-indicator"><span class="material-symbols-rounded">map</span></div>
+      <span class="nav-label">Map</span>
+    </button>
+    <button class="nav-dest" onclick="switchTab('quakes', this)">
+      <div class="nav-indicator"><span class="material-symbols-rounded">public</span></div>
+      <span class="nav-label">Quakes</span>
+    </button>
+    <button class="nav-dest" onclick="switchTab('settings', this)">
+      <div class="nav-indicator"><span class="material-symbols-rounded">tune</span></div>
+      <span class="nav-label">API &amp; Models</span>
+    </button>
+  </nav>
+
+  <script>
+    let currentLat = null;
+    let currentLon = null;
+    let currentPlaceLabel = '';
+    let motionEnabled = false;
+    let sampleBuffer = [];
+    let latestEvents = [];
+    let globalEvents = [];
+    let mapInstance = null;
+    let mapLayerGroup = null;
+    let magChartInstance = null;
+    let accelChartInstance = null;
+
+    const levelColors = {
+      LOW: '#81C995',
+      MODERATE: '#A8C7FA',
+      ELEVATED: '#FCD663',
+      HIGH: '#FFB59D',
+      CRITICAL: '#FFB4AB'
+    };
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('.nav-dest').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (name === 'map') {
+        setTimeout(() => {
+          renderMap(mergeEvents(latestEvents, globalEvents));
+          if (mapInstance) mapInstance.invalidateSize();
+        }, 60);
+      }
+    }
+
+    async function applyManualLocation() {
+      const raw = document.getElementById('manualLocInput').value.trim();
+      if (!raw) return;
+
+      const coordMatch = raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lon = parseFloat(coordMatch[2]);
+        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          alert('Coordinates out of range. Latitude must be -90..90, longitude -180..180.');
+          return;
+        }
+        currentLat = lat;
+        currentLon = lon;
+        currentPlaceLabel = 'Manual';
+        await loadDashboard();
+        return;
+      }
+
+      document.getElementById('locLabel').textContent = `Searching "${raw}"...`;
+      const res = await fetch(`/api/v1/location/geocode?q=${encodeURIComponent(raw)}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || 'Could not find that location. Try "City, Country" or "lat, lon".');
+        return;
+      }
+      const loc = await res.json();
+      currentLat = loc.latitude;
+      currentLon = loc.longitude;
+      currentPlaceLabel = loc.name.split(',').slice(0, 2).join(', ');
+      await loadDashboard();
+    }
+
+    async function detectLocation(silentFallback = false) {
+      if (window.AndroidBridge && window.AndroidBridge.hasLocation()) {
+        currentLat = window.AndroidBridge.getLat();
+        currentLon = window.AndroidBridge.getLon();
+        currentPlaceLabel = 'Android GPS';
+        await loadDashboard();
+        return;
+      }
+
+      if (!navigator.geolocation || (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')) {
+        await fallbackToNetworkLocation(silentFallback);
+        return;
+      }
+
+      document.getElementById('locLabel').textContent = 'Detecting live GPS...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentLat = pos.coords.latitude;
+          currentLon = pos.coords.longitude;
+          currentPlaceLabel = 'Live GPS';
+          loadDashboard();
+        },
+        async () => {
+          await fallbackToNetworkLocation(silentFallback);
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+
+    async function fallbackToNetworkLocation(silentFallback = true) {
+      try {
+        document.getElementById('locLabel').textContent = 'Detecting network location...';
+        const res = await fetch('/api/v1/location/ip');
+        if (res.ok) {
+          const loc = await res.json();
+          currentLat = loc.latitude;
+          currentLon = loc.longitude;
+          currentPlaceLabel = `${loc.name} (Network)`;
+          await loadDashboard();
+          return;
+        }
+      } catch (_) {}
+
+      if (!silentFallback) {
+        alert('Could not detect location automatically. Please enter a city or lat, lon manually.');
+      }
+      if (currentLat === null || currentLon === null) {
+        document.getElementById('locLabel').textContent = 'Enter city or lat, lon above';
+        document.getElementById('riskBadge').textContent = 'WAITING FOR LOCATION';
+        document.getElementById('advisoryText').textContent =
+          'Enter your city or coordinates above to view local seismic risk.';
+        document.getElementById('quakeList').innerHTML =
+          '<div class="muted">Waiting for location...</div>';
+      }
+    }
+
+    async function loadDashboard() {
+      if (currentLat === null || currentLon === null) {
+        detectLocation(true);
+        return;
+      }
+      const prefix = currentPlaceLabel ? `${currentPlaceLabel} • ` : '';
+      document.getElementById('locLabel').textContent =
+        `${prefix}${currentLat.toFixed(4)}, ${currentLon.toFixed(4)}`;
+
+      const [res, gRes] = await Promise.all([
+        fetch(`/api/v1/alerts/dashboard?latitude=${currentLat}&longitude=${currentLon}&radius_km=300`),
+        fetch('/api/v1/earthquakes/global?min_magnitude=4.0').catch(() => null)
+      ]);
+      const data = await res.json();
+      if (gRes && gRes.ok) {
+        const gData = await gRes.json();
+        globalEvents = gData.events || [];
+      }
+      const f = data.forecast;
+      const color = levelColors[f.alert_level] || '#A8C7FA';
+
+      const badge = document.getElementById('riskBadge');
+      badge.textContent = `${f.alert_level} RISK`;
+      badge.style.background = color + '26';
+      badge.style.color = color;
+
+      document.getElementById('riskScore').textContent = f.risk_score.toFixed(1);
+      document.getElementById('riskScore').style.color = color;
+      document.getElementById('riskBar').style.width = `${Math.min(100, f.risk_score)}%`;
+      document.getElementById('riskBar').style.background = color;
+      document.getElementById('advisoryText').textContent = f.advisory;
+      document.getElementById('sourcePill').textContent = data.data_source;
+
+      document.getElementById('mAftershock').textContent = `${(f.aftershock_probability_24h * 100).toFixed(1)}%`;
+      document.getElementById('mBval').textContent = f.estimated_b_value.toFixed(2);
+      document.getElementById('mCount').textContent = f.recent_event_count;
+      document.getElementById('mTriggers').textContent = data.active_crowd_triggers;
+
+      document.getElementById('actionsList').innerHTML = f.safety_actions.map(a =>
+        `<div class="action-item"><span class="material-symbols-rounded" style="font-size:18px; color:${color};">verified_user</span><span>${a}</span></div>`
+      ).join('');
+
+      latestEvents = data.recent_earthquakes || [];
+      const mergedMapEvents = mergeEvents(latestEvents, globalEvents);
+      document.getElementById('mapCountPill').textContent = `${latestEvents.length} local • ${globalEvents.length} global`;
+      renderMagChart(latestEvents);
+      if (document.getElementById('tab-map').classList.contains('active')) {
+        renderMap(mergedMapEvents);
+      }
+
+      const listEl = document.getElementById('quakeList');
+      if (!data.recent_earthquakes.length) {
+        listEl.innerHTML = '<div class="muted">No M1.5+ earthquakes within 300 km in the last 7 days.</div>';
+      } else {
+        listEl.innerHTML = data.recent_earthquakes.slice(0, 20).map(q => {
+          const strong = q.magnitude >= 4.5;
+          const bg = strong ? '#802805' : '#282A30';
+          const fg = strong ? '#FFDBD0' : '#E2E2E9';
+          return `
+            <div class="quake-row">
+              <div class="mag-pill" style="background:${bg}; color:${fg};">${q.magnitude.toFixed(1)}</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${q.place}</div>
+                <div class="muted">${q.distance_km} km • Depth ${q.depth_km} km • P/S: ${q.estimated_p_wave_sec}s / ${q.estimated_s_wave_sec}s</div>
+              </div>
+              <div class="muted" style="text-align:right;">${new Date(q.time_utc).toLocaleDateString()}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    async function simulatePWave() {
+      if (currentLat === null || currentLon === null) {
+        alert('Please allow GPS or enter a city / coordinates first.');
+        return;
+      }
+      const now = Date.now();
+      const samples = [];
+      for (let i = 0; i < 15; i++) {
+        samples.push({ timestamp_ms: now + i * 20, x: 0.01, y: 0.01, z: 9.81 });
+      }
+      for (let i = 0; i < 6; i++) {
+        samples.push({ timestamp_ms: now + (15 + i) * 20, x: 1.5, y: -1.2, z: 10.7 });
+      }
+      const res = await fetch('/api/v1/sensors/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: 'sim-' + (now % 10000),
+          latitude: currentLat,
+          longitude: currentLon,
+          samples
+        })
+      });
+      const out = await res.json();
+      updateAccelChart(samples);
+      document.getElementById('sensorStatus').textContent =
+        `${out.message} (STA/LTA: ${out.sta_lta_ratio}, Peak: ${out.peak_acceleration_g}g)`;
+      if (out.crowd_alert_triggered) {
+        const banner = document.getElementById('alertBanner');
+        banner.style.display = 'flex';
+        document.getElementById('alertBannerText').textContent =
+          'EARTHQUAKE EARLY WARNING: ' + out.message + ' Drop, Cover, and Hold On!';
+      }
+      await loadDashboard();
+    }
+
+    function toggleMotion() {
+      motionEnabled = !motionEnabled;
+      const sw = document.getElementById('motionSwitch');
+      sw.classList.toggle('on', motionEnabled);
+      sw.setAttribute('aria-checked', String(motionEnabled));
+
+      if (window.AndroidBridge && window.AndroidBridge.setSensorEnabled) {
+        window.AndroidBridge.setSensorEnabled(motionEnabled);
+      }
+
+      if (motionEnabled && window.DeviceMotionEvent) {
+        window.addEventListener('devicemotion', onDeviceMotion);
+        document.getElementById('sensorStatus').textContent = 'Listening to live accelerometer...';
+      } else {
+        window.removeEventListener('devicemotion', onDeviceMotion);
+        document.getElementById('sensorStatus').textContent =
+          motionEnabled ? 'Using native Android sensor bridge...' : 'Sensor monitor paused';
+      }
+    }
+
+    function onDeviceMotion(ev) {
+      const acc = ev.accelerationIncludingGravity;
+      if (!acc) return;
+      pushAccelSample(Date.now(), acc.x || 0, acc.y || 0, acc.z || 9.81);
+    }
+
+    let lastChartUpdate = 0;
+
+    function pushAccelSample(ts, x, y, z) {
+      if (!motionEnabled) return;
+      sampleBuffer.push({ timestamp_ms: ts, x, y, z });
+      if (sampleBuffer.length > 25) sampleBuffer.shift();
+      if (sampleBuffer.length >= 5 && ts - lastChartUpdate >= 250) {
+        lastChartUpdate = ts;
+        updateAccelChart(sampleBuffer);
+      }
+    }
+
+    function renderMagChart(events) {
+      const ctx = document.getElementById('magChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const ordered = [...events].slice(0, 15).reverse();
+      const labels = ordered.map(e => new Date(e.time_utc).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+      const values = ordered.map(e => e.magnitude);
+      const colors = values.map(m => m >= 4.5 ? '#FFB59D' : (m >= 3.0 ? '#FCD663' : '#A8C7FA'));
+
+      if (magChartInstance) magChartInstance.destroy();
+      magChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Magnitude (M)',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#C4C6D0' }, grid: { display: false } },
+            y: { beginAtZero: true, suggestedMax: 6, ticks: { color: '#C4C6D0' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+          }
+        }
+      });
+    }
+
+    function updateAccelChart(samples) {
+      const ctx = document.getElementById('accelChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const mags = samples.map(s => Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z));
+      const mean = mags.reduce((a, b) => a + b, 0) / mags.length;
+      const dynG = mags.map(m => Number((Math.abs(m - mean) / 9.80665).toFixed(4)));
+      const labels = dynG.map((_, i) => `${i + 1}`);
+
+      if (!accelChartInstance) {
+        accelChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Dynamic Accel (g)',
+              data: dynG,
+              borderColor: '#FFB59D',
+              backgroundColor: 'rgba(255, 181, 157, 0.16)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { display: false },
+              y: { beginAtZero: true, ticks: { color: '#C4C6D0' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+            }
+          }
+        });
+      } else {
+        accelChartInstance.data.labels = labels;
+        accelChartInstance.data.datasets[0].data = dynG;
+        accelChartInstance.update();
+      }
+    }
+
+    function mergeEvents(localList, globalList) {
+      const seen = new Set();
+      const out = [];
+      for (const ev of [...localList, ...globalList]) {
+        if (!ev.event_id || !seen.has(ev.event_id)) {
+          if (ev.event_id) seen.add(ev.event_id);
+          out.push(ev);
+        }
+      }
+      return out;
+    }
+
+    function renderMap(events) {
+      if (typeof L === 'undefined' || currentLat === null || currentLon === null) return;
+      if (!mapInstance) {
+        mapInstance = L.map('quakeMap').setView([currentLat, currentLon], 7);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 18
+        }).addTo(mapInstance);
+        mapLayerGroup = L.layerGroup().addTo(mapInstance);
+      } else {
+        mapInstance.setView([currentLat, currentLon], 7);
+        mapLayerGroup.clearLayers();
+      }
+
+      L.circle([currentLat, currentLon], {
+        radius: 300000,
+        color: '#A8C7FA',
+        weight: 1.5,
+        fillColor: '#A8C7FA',
+        fillOpacity: 0.06
+      }).addTo(mapLayerGroup);
+
+      L.circleMarker([currentLat, currentLon], {
+        radius: 8,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: '#81C995',
+        fillOpacity: 1
+      }).bindPopup('<b>Your Location</b>').addTo(mapLayerGroup);
+
+      events.forEach(q => {
+        const affectedRadiusM = Math.max(15000, Math.pow(2.4, q.magnitude) * 1400);
+        // Red affected area zone
+        L.circle([q.latitude, q.longitude], {
+          radius: affectedRadiusM,
+          color: '#EF4444',
+          weight: 1.5,
+          fillColor: '#EF4444',
+          fillOpacity: q.magnitude >= 4.0 ? 0.28 : 0.16
+        }).addTo(mapLayerGroup);
+
+        // Red epicenter marker
+        L.circleMarker([q.latitude, q.longitude], {
+          radius: Math.max(5, q.magnitude * 2.2),
+          color: '#FCA5A5',
+          weight: 1.5,
+          fillColor: '#EF4444',
+          fillOpacity: 0.9
+        }).bindPopup(
+          `<b>M ${q.magnitude.toFixed(1)}</b> — ${q.place}<br>` +
+          `Affected radius: ~${Math.round(affectedRadiusM / 1000)} km<br>` +
+          `Distance: ${q.distance_km} km • Depth: ${q.depth_km} km<br>` +
+          `P/S-wave: ${q.estimated_p_wave_sec}s / ${q.estimated_s_wave_sec}s`
+        ).addTo(mapLayerGroup);
+      });
+    }
+
+    async function loadModelsAndSettings() {
+      const [sRes, mRes] = await Promise.all([
+        fetch('/api/v1/config/settings'),
+        fetch('/api/v1/models')
+      ]);
+      const settings = await sRes.json();
+      const models = await mRes.json();
+
+      document.getElementById('providerSelect').value = settings.seismic_provider;
+      document.getElementById('customApiUrl').value = settings.custom_api_url || '';
+      document.getElementById('customApiKey').value = settings.custom_api_key || '';
+      toggleCustomApi();
+
+      const sel = document.getElementById('modelSelect');
+      sel.innerHTML = models.map(m =>
+        `<option value="${m.model_id}" ${m.active ? 'selected' : ''}>${m.name} (${m.size_kb} KB) ${m.downloaded ? '[Downloaded]' : '[Cloud]'}</option>`
+      ).join('');
+
+      const active = models.find(m => m.active);
+      document.getElementById('modelStatus').textContent = active
+        ? `Active model: ${active.name} — ${active.description}`
+        : 'Select a model to download or activate.';
+    }
+
+    function toggleCustomApi() {
+      const isCustom = document.getElementById('providerSelect').value === 'CUSTOM';
+      document.getElementById('customApiUrl').style.display = isCustom ? 'block' : 'none';
+      document.getElementById('customApiKey').style.display = isCustom ? 'block' : 'none';
+    }
+
+    async function saveApiSettings() {
+      const payload = {
+        seismic_provider: document.getElementById('providerSelect').value,
+        custom_api_url: document.getElementById('customApiUrl').value.trim() || null,
+        custom_api_key: document.getElementById('customApiKey').value.trim() || null,
+        active_model_id: document.getElementById('modelSelect').value || 'gutenberg-omori-v1'
+      };
+      const res = await fetch('/api/v1/config/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        document.getElementById('modelStatus').textContent = `Saved API provider: ${payload.seismic_provider}`;
+        await loadDashboard();
+      }
+    }
+
+    async function downloadSelectedModel() {
+      const modelId = document.getElementById('modelSelect').value;
+      document.getElementById('modelStatus').textContent = `Downloading ${modelId}...`;
+      const res = await fetch(`/api/v1/models/${encodeURIComponent(modelId)}/download`, { method: 'POST' });
+      const out = await res.json();
+      await loadModelsAndSettings();
+      document.getElementById('modelStatus').textContent = `Downloaded & activated: ${out.model_id}`;
+    }
+
+    window.onNativeLocation = function(lat, lon) {
+      currentLat = lat;
+      currentLon = lon;
+      currentPlaceLabel = 'Android GPS';
+      loadDashboard();
+    };
+
+    window.onNativeAccel = function(ts, x, y, z) {
+      pushAccelSample(ts, x, y, z);
+    };
+
+    loadModelsAndSettings();
+    if (window.AndroidBridge && window.AndroidBridge.hasLocation()) {
+      currentLat = window.AndroidBridge.getLat();
+      currentLon = window.AndroidBridge.getLon();
+      currentPlaceLabel = 'Android GPS';
+      loadDashboard();
+    } else {
+      detectLocation(true);
+    }
+  </script>
+</body>
+</html>

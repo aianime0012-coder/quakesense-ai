@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/models_store/*.json
+
+# Android native build artifacts & keystores
+android-native/build/
+*.keystore
+*.jks
+*.apk
+*.aab
+*.idsig
+
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+
+# Scratch / OS
+temp-degoogle/
+.DS_Store
+Thumbs.db
