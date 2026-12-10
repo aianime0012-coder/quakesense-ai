@@ -241,7 +241,7 @@
       <div class="m3-card">
         <div class="m3-switch-row" style="margin-bottom:10px;">
           <div style="min-width:0;">
-            <div style="font-weight:500; font-size:1rem;">Phone Shake Sensor (Foreground)</div>
+            <div style="font-weight:500; font-size:1rem;">Phone Shake Sensor (Background + Lock Screen)</div>
             <div class="muted" id="sensorStatus" aria-live="polite">Paused — place phone on flat surface &amp; toggle ON</div>
           </div>
           <div id="motionSwitch" class="m3-switch" tabindex="0" role="switch" aria-checked="false"
@@ -363,8 +363,8 @@
 
         <div id="localModelBox">
           <select id="modelSelect" class="m3-field" aria-label="Select built-in local model">
-            <option value="gutenberg-omori-v1">Gutenberg-Richter + Omori-Utsu Forecaster (Built-in)</option>
-            <option value="pwave-stalta-v1">High-Sensitivity STA/LTA P-Wave Detector (Built-in)</option>
+            <option value="gutenberg-omori-v1">Gutenberg-Richter + Omori-Utsu (Built-in)</option>
+            <option value="pwave-stalta-v1">High-Sensitivity STA/LTA Detector (Built-in)</option>
           </select>
           <button class="m3-btn-tonal" style="width:100%; margin-bottom:12px;" onclick="activateModel()">Use Built-in Local Model</button>
 
@@ -1132,14 +1132,18 @@
         updateAccelChart(sampleBuffer);
         const res = computeStaLta(sampleBuffer);
         if (res.detected && ts - lastTriggerAt >= 6000) {
-          lastTriggerAt = ts;
           const verdict = classifyShakeEvent(sampleBuffer, res);
-          sampleBuffer = [];
           if (!verdict.isEarthquake) {
+            if (/handling/i.test(verdict.reason)) {
+              lastTriggerAt = ts;
+              sampleBuffer = [];
+            }
             document.getElementById('sensorStatus').textContent =
               `AI Filtered False Alarm (${Math.round(verdict.confidence * 100)}%): ${verdict.reason}`;
             return;
           }
+          lastTriggerAt = ts;
+          sampleBuffer = [];
           localTriggers += 1;
           document.getElementById('sensorStatus').textContent =
             `AI Earthquake Confirmed (${Math.round(verdict.confidence * 100)}%): ${verdict.reason} (${res.peakG.toFixed(4)}g)`;

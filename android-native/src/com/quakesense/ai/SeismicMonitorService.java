@@ -136,7 +136,7 @@ public class SeismicMonitorService extends Service implements SensorEventListene
         if (buffer.size() > 48) {
             buffer.remove(0);
         }
-        if (buffer.size() < 20 || now - lastAnalyzeMs < 200L) return;
+        if (buffer.size() < 12 || now - lastAnalyzeMs < 200L) return;
         lastAnalyzeMs = now;
 
         int n = buffer.size();
@@ -163,8 +163,6 @@ public class SeismicMonitorService extends Service implements SensorEventListene
         double ratio = sta / lta;
 
         if (ratio >= 2.8 && peakG >= minG && now - lastTriggerMs >= 6000L) {
-            lastTriggerMs = now;
-
             // Tilt-shift & oscillation check to reject device handling / single taps
             double firstZ = 0.0, lastZ = 0.0;
             for (int i = 0; i < 4; i++) {
@@ -172,6 +170,11 @@ public class SeismicMonitorService extends Service implements SensorEventListene
                 lastZ += buffer.get(n - 1 - i)[2];
             }
             double tiltShift = Math.abs((lastZ / 4.0) - (firstZ / 4.0)) / 9.80665;
+            if (tiltShift > 0.22) {
+                lastTriggerMs = now;
+                buffer.clear();
+                return;
+            }
             int zeroCrossings = 0, activeCount = 0;
             double prevSigned = 0.0;
             double floorG = Math.max(0.003, minG * 0.55);
@@ -184,11 +187,13 @@ public class SeismicMonitorService extends Service implements SensorEventListene
                 prevSigned = sgn;
             }
             double sustainedRatio = (double) activeCount / n;
-            buffer.clear();
-
-            if (tiltShift > 0.22 || (zeroCrossings < 3 && sustainedRatio < 0.20)) {
+            if (zeroCrossings < 3 && sustainedRatio < 0.20) {
+                // Wait for more samples before concluding it is a single tap vs. tremor onset
                 return;
             }
+
+            lastTriggerMs = now;
+            buffer.clear();
             fireLockScreenAlarm(peakG, ratio);
         }
     }
@@ -198,6 +203,19 @@ public class SeismicMonitorService extends Service implements SensorEventListene
 
     private void fireLockScreenAlarm(double peakG, double staLta) {
         stopAlarmHardware();
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                @SuppressWarnings("deprecation")
+                PowerManager.WakeLock screenLock = pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                                | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                                | PowerManager.ON_AFTER_RELEASE,
+                        "QuakeSenseAI::AlarmWake");
+                screenLock.acquire(5000L);
+            }
+        } catch (Exception ignored) {
+        }
         try {
             activeVibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
             if (activeVibrator != null && activeVibrator.hasVibrator()) {
