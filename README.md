@@ -38,14 +38,21 @@
 
 ## Quick Start
 
-### 1. Build the Standalone Android APK
+### 1. Install on Android (Obtainium or Direct APK)
+- **Direct Download:** Grab `QuakeSenseAI.apk` from [GitHub Releases](https://github.com/aianime0012-coder/quakesense-ai/releases).
+- **Auto-Updates via Obtainium:**
+  1. Install [Obtainium](https://github.com/ImranR98/Obtainium).
+  2. Tap **Add App** and paste: `https://github.com/aianime0012-coder/quakesense-ai`
+  3. Enable **Include prereleases** (for `v*-beta` releases) and tap **Add**.
+
+### 2. Build the Standalone Android APK
 Requires Java 17+ and Android SDK (`platforms/android-34`, `build-tools/34.0.0`):
 ```powershell
 cd android-native
 # Compile, dex, zipalign, and sign QuakeSenseAI.apk
 ```
 
-### 2. Run the Optional Python FastAPI Backend
+### 3. Run the Optional Python FastAPI Backend
 ```powershell
 cd backend
 python -m venv .venv
