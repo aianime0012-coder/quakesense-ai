@@ -1,0 +1,4 @@
+- Bundled Leaflet & Chart.js locally for 100% offline UI rendering
+- Added background lock-screen tremor detection & wake alarm (SeismicMonitorService)
+- Added minor (M < 3.0) amber foreshock markers and India boundary-corrected map
+- Added per-device MEMS sensor calibration and AI shake vs. false-alarm classifier

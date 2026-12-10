@@ -1,0 +1,11 @@
+QuakeSense AI is a standalone, privacy-first earthquake early warning and seismic hazard monitor.
+
+Features:
+- Live USGS and EMSC seismic feeds (plus Custom GeoJSON API support)
+- Interactive hazard map highlighting M 3.0+ felt zones (red) and M < 3.0 minor/foreshock watch quakes (amber), with official Survey of India boundary corrections
+- Statistical Seismic Forecast (24h & 7-day M 3.0+ probability, Gutenberg-Richter b-value, Omori-Utsu aftershock decay, and 7-day trend graph)
+- Per-device MEMS accelerometer calibration and AI Earthquake vs. False-Alarm classifier
+- Background SeismicMonitorService that wakes the lock screen and sounds an alarm on detected tremors
+- Works offline with no API key required; optionally mount local .json/.gguf/.tflite files or connect local Ollama/llama.cpp, Gemini, OpenAI, or Groq
+
+Note: Deterministic earthquake prediction is not scientifically possible. Forecasts are statistical hazard estimates and P-wave detection is experimental.
