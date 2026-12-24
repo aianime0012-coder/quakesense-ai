@@ -35,6 +35,7 @@ public class SeismicMonitorService extends Service implements SensorEventListene
     private static final String CH_ALARM = "qs_alarm_channel";
     private static final int NOTIF_MONITOR_ID = 2001;
     private static final int NOTIF_ALARM_ID = 2002;
+    public static volatile boolean isRunning = false;
 
     private SensorManager sensorManager;
     private Sensor accelerometer;
@@ -62,6 +63,7 @@ public class SeismicMonitorService extends Service implements SensorEventListene
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(action)) {
+            isRunning = false;
             stopAlarmHardware();
             stopSelf();
             return START_NOT_STICKY;
@@ -86,6 +88,7 @@ public class SeismicMonitorService extends Service implements SensorEventListene
         }
 
         acquireWakeLock();
+        isRunning = true;
         if (sensorManager != null && accelerometer != null) {
             sensorManager.unregisterListener(this);
             sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
@@ -110,6 +113,7 @@ public class SeismicMonitorService extends Service implements SensorEventListene
 
     @Override
     public void onDestroy() {
+        isRunning = false;
         stopAlarmHardware();
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);

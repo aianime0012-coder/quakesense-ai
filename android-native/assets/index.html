@@ -251,6 +251,30 @@
         <div id="accelChartWrap" class="chart-wrap" style="height:140px; margin-bottom:12px; display:none;">
           <canvas id="accelChart" aria-label="Live phone accelerometer waveform"></canvas>
         </div>
+        <div style="border-top:1px solid var(--outline-var); padding-top:10px; margin-bottom:10px;">
+          <div class="m3-switch-row">
+            <div style="min-width:0;">
+              <div style="font-weight:500; font-size:0.94rem;">Scheduled Auto-Switch</div>
+              <div class="muted" id="scheduleStatus">Off — set active hours (e.g. 10:00 PM – 7:00 AM)</div>
+            </div>
+            <div id="scheduleSwitch" class="m3-switch" tabindex="0" role="switch" aria-checked="false"
+                 aria-label="Toggle scheduled sensor auto-switch"
+                 onclick="toggleSchedule()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSchedule();}"></div>
+          </div>
+          <div id="scheduleConfigWrap" style="display:none; margin-top:10px; background:var(--surface-high); border-radius:16px; padding:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+              <div>
+                <label class="muted" for="schedStartInput" style="display:block; font-size:0.75rem; margin-bottom:4px;">Turn ON at</label>
+                <input id="schedStartInput" class="m3-field" type="time" value="22:00" style="margin-bottom:0; background:var(--surface);" onchange="applyScheduleSettings(false)" />
+              </div>
+              <div>
+                <label class="muted" for="schedEndInput" style="display:block; font-size:0.75rem; margin-bottom:4px;">Turn OFF at</label>
+                <input id="schedEndInput" class="m3-field" type="time" value="07:00" style="margin-bottom:0; background:var(--surface);" onchange="applyScheduleSettings(false)" />
+              </div>
+            </div>
+            <button class="m3-btn-tonal" style="width:100%; min-height:40px;" onclick="applyScheduleSettings(true)">Apply Schedule</button>
+          </div>
+        </div>
         <div class="muted" id="calStatus" style="margin-bottom:10px; font-size:0.78rem;">
           Calibration: Not calibrated yet (auto-calibrates when toggled ON)
         </div>
@@ -461,6 +485,8 @@
     let sensorCal = null;
     let calibrating = false;
     let calSamples = [];
+    let sensorSchedule = { enabled: false, start: '22:00', end: '07:00' };
+    let lastScheduleWindowState = null;
 
     const levelColors = {
       LOW: '#81C995', MODERATE: '#A8C7FA', ELEVATED: '#FCD663', HIGH: '#FFB59D', CRITICAL: '#FFB4AB'
@@ -1088,11 +1114,12 @@
       if (acc) pushAccelSample(Date.now(), acc.x || 0, acc.y || 0, acc.z || 9.81);
     }
 
-    function toggleMotion() {
-      if (window.AndroidBridge && window.AndroidBridge.hasAccelerometer && !window.AndroidBridge.hasAccelerometer()) {
-        showToast('No accelerometer sensor found'); return;
+    function setMotionEnabled(enabled, fromSchedule = false) {
+      if (enabled && window.AndroidBridge && window.AndroidBridge.hasAccelerometer && !window.AndroidBridge.hasAccelerometer()) {
+        if (!fromSchedule) showToast('No accelerometer sensor found');
+        return;
       }
-      motionEnabled = !motionEnabled;
+      motionEnabled = Boolean(enabled);
       sampleBuffer = [];
       const sw = document.getElementById('motionSwitch');
       sw.classList.toggle('on', motionEnabled);
@@ -1114,9 +1141,120 @@
         else window.removeEventListener('devicemotion', onBrowserMotion);
       }
       document.getElementById('sensorStatus').textContent = motionEnabled
-        ? (calibrating ? 'Auto-calibrating MEMS sensor...' : 'Listening (calibrated for small & strong shakes)...')
-        : 'Paused — place phone on flat surface & toggle ON';
+        ? (calibrating ? 'Auto-calibrating MEMS sensor...' : (fromSchedule ? 'Listening (auto-enabled by schedule)...' : 'Listening (calibrated for small & strong shakes)...'))
+        : (fromSchedule ? 'Paused (outside scheduled hours)' : 'Paused — place phone on flat surface & toggle ON');
     }
+
+    function toggleMotion() {
+      setMotionEnabled(!motionEnabled, false);
+    }
+
+    function parseHhMm(str, defH, defM) {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || '').trim());
+      if (!m) return { h: defH, m: defM };
+      return { h: Math.min(23, Math.max(0, Number(m[1]))), m: Math.min(59, Math.max(0, Number(m[2]))) };
+    }
+
+    function formatTime12h(str) {
+      const { h, m } = parseHhMm(str, 22, 0);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    function isWithinScheduleWindow(startStr, endStr, now = new Date()) {
+      const s = parseHhMm(startStr, 22, 0);
+      const e = parseHhMm(endStr, 7, 0);
+      const nowTotal = now.getHours() * 60 + now.getMinutes();
+      const startTotal = s.h * 60 + s.m;
+      const endTotal = e.h * 60 + e.m;
+      if (startTotal === endTotal) return true;
+      if (startTotal < endTotal) return nowTotal >= startTotal && nowTotal < endTotal;
+      return nowTotal >= startTotal || nowTotal < endTotal;
+    }
+
+    function renderScheduleUi() {
+      const sw = document.getElementById('scheduleSwitch');
+      const wrap = document.getElementById('scheduleConfigWrap');
+      const statusEl = document.getElementById('scheduleStatus');
+      sw.classList.toggle('on', sensorSchedule.enabled);
+      sw.setAttribute('aria-checked', String(sensorSchedule.enabled));
+      wrap.style.display = sensorSchedule.enabled ? 'block' : 'none';
+      document.getElementById('schedStartInput').value = sensorSchedule.start;
+      document.getElementById('schedEndInput').value = sensorSchedule.end;
+      if (!sensorSchedule.enabled) {
+        statusEl.textContent = 'Off — set active hours (e.g. 10:00 PM – 7:00 AM)';
+      } else {
+        const inWin = isWithinScheduleWindow(sensorSchedule.start, sensorSchedule.end);
+        statusEl.textContent = `${formatTime12h(sensorSchedule.start)} – ${formatTime12h(sensorSchedule.end)} (${inWin ? 'Active window now' : 'Waiting for start time'})`;
+      }
+    }
+
+    function toggleSchedule() {
+      sensorSchedule.enabled = !sensorSchedule.enabled;
+      applyScheduleSettings(true);
+    }
+
+    function applyScheduleSettings(userInitiated = false) {
+      const startVal = document.getElementById('schedStartInput').value || '22:00';
+      const endVal = document.getElementById('schedEndInput').value || '07:00';
+      sensorSchedule.start = startVal;
+      sensorSchedule.end = endVal;
+      localStorage.setItem('qs_sensor_schedule', JSON.stringify(sensorSchedule));
+
+      const s = parseHhMm(startVal, 22, 0);
+      const e = parseHhMm(endVal, 7, 0);
+      const g = sensorCal ? sensorCal.gravity : 9.80665;
+      const minG = sensorCal ? sensorCal.adaptiveMinG : 0.008;
+      if (window.AndroidBridge && window.AndroidBridge.setSensorSchedule) {
+        window.AndroidBridge.setSensorSchedule(sensorSchedule.enabled, s.h, s.m, e.h, e.m, g, minG);
+      }
+
+      if (sensorSchedule.enabled) {
+        const inWin = isWithinScheduleWindow(startVal, endVal);
+        lastScheduleWindowState = inWin;
+        if (motionEnabled !== inWin) {
+          setMotionEnabled(inWin, true);
+        }
+        if (userInitiated) {
+          showToast(`Schedule active: ${formatTime12h(startVal)} – ${formatTime12h(endVal)}`);
+        }
+      } else {
+        lastScheduleWindowState = null;
+        if (userInitiated) showToast('Sensor schedule turned off');
+      }
+      renderScheduleUi();
+    }
+
+    function checkScheduleTick() {
+      if (!sensorSchedule.enabled) return;
+      const inWin = isWithinScheduleWindow(sensorSchedule.start, sensorSchedule.end);
+      if (lastScheduleWindowState !== null && inWin !== lastScheduleWindowState) {
+        setMotionEnabled(inWin, true);
+      }
+      lastScheduleWindowState = inWin;
+      renderScheduleUi();
+    }
+
+    window.syncScheduleAndSensor = function() {
+      if (window.AndroidBridge && window.AndroidBridge.isSensorServiceRunning) {
+        const running = Boolean(window.AndroidBridge.isSensorServiceRunning());
+        if (running !== motionEnabled) {
+          motionEnabled = running;
+          const sw = document.getElementById('motionSwitch');
+          sw.classList.toggle('on', motionEnabled);
+          sw.setAttribute('aria-checked', String(motionEnabled));
+          document.getElementById('accelChartWrap').style.display = motionEnabled || simulatedTriggers > 0 ? 'block' : 'none';
+          document.getElementById('sensorStatus').textContent = motionEnabled
+            ? 'Listening (auto-enabled by schedule)...'
+            : 'Paused — place phone on flat surface & toggle ON';
+        }
+      }
+      if (sensorSchedule.enabled) {
+        lastScheduleWindowState = isWithinScheduleWindow(sensorSchedule.start, sensorSchedule.end);
+      }
+      renderScheduleUi();
+    };
 
     function pushAccelSample(ts, x, y, z) {
       if (!motionEnabled || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
@@ -1773,6 +1911,30 @@
       toggleAiMode();
       renderDownloadableModels();
       loadCalibration();
+      try {
+        const savedSched = JSON.parse(localStorage.getItem('qs_sensor_schedule') || 'null');
+        if (savedSched && typeof savedSched.enabled === 'boolean') {
+          sensorSchedule = {
+            enabled: savedSched.enabled,
+            start: savedSched.start || '22:00',
+            end: savedSched.end || '07:00'
+          };
+        }
+      } catch (_) {}
+      if (sensorSchedule.enabled) {
+        const s = parseHhMm(sensorSchedule.start, 22, 0);
+        const e = parseHhMm(sensorSchedule.end, 7, 0);
+        const g = sensorCal ? sensorCal.gravity : 9.80665;
+        const minG = sensorCal ? sensorCal.adaptiveMinG : 0.008;
+        if (window.AndroidBridge && window.AndroidBridge.setSensorSchedule) {
+          window.AndroidBridge.setSensorSchedule(true, s.h, s.m, e.h, e.m, g, minG);
+        }
+        const inWin = isWithinScheduleWindow(sensorSchedule.start, sensorSchedule.end);
+        lastScheduleWindowState = inWin;
+        setMotionEnabled(inWin, true);
+      }
+      window.syncScheduleAndSensor();
+      setInterval(checkScheduleTick, 30000);
     })();
 
     window.onNativeLocation = async function(lat, lon) {

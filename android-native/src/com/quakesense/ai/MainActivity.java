@@ -258,8 +258,23 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         if (hasLocationPermission()) {
             startLocationUpdates();
         }
+        if (SeismicMonitorService.isRunning != sensorEnabled) {
+            sensorEnabled = SeismicMonitorService.isRunning;
+        }
         if (sensorEnabled && sensorManager != null && accelerometer != null) {
             sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+        }
+        if (pageLoaded && webView != null) {
+            webView.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "if(window.syncScheduleAndSensor){window.syncScheduleAndSensor();}",
+                                null);
+                    }
+                }
+            });
         }
     }
 
@@ -397,6 +412,24 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         @JavascriptInterface
         public boolean hasAccelerometer() {
             return accelerometer != null;
+        }
+
+        @JavascriptInterface
+        public boolean isSensorServiceRunning() {
+            return SeismicMonitorService.isRunning;
+        }
+
+        @JavascriptInterface
+        public void setSensorSchedule(
+                final boolean enabled,
+                final int startHour,
+                final int startMin,
+                final int endHour,
+                final int endMin,
+                final double gravity,
+                final double minG) {
+            ScheduleReceiver.saveAndSchedule(
+                    MainActivity.this, enabled, startHour, startMin, endHour, endMin, gravity, minG);
         }
 
         @JavascriptInterface
