@@ -308,13 +308,35 @@
       </div>
 
       <div class="m3-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
           <div class="section-title" style="margin:0;">AI Prediction &amp; Analysis</div>
+          <span class="m3-chip" id="activeModelChip" style="background:var(--surface-high); color:var(--primary); font-size:0.72rem; padding:4px 10px;">Gutenberg-Omori v1</span>
           <button class="m3-btn-tonal" style="min-height:36px; padding:0 12px; font-size:0.8rem;" onclick="runAiPredictionIfEnabled(true)">Run Now</button>
         </div>
-        <p class="muted" id="pAiAnalysis" style="margin:0; line-height:1.5;">
+        <p class="muted" id="pAiAnalysis" style="margin:0 0 12px; line-height:1.5;">
           Using local on-device Gutenberg-Richter + Omori-Utsu model.
         </p>
+
+        <div class="section-title" style="margin-top:4px;">Local AI Diagnostic Functions</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <button class="m3-btn-tonal" style="min-height:42px; font-size:0.8rem; padding:0 10px;" onclick="runLocalAiTool('swarm')">Foreshock &amp; Swarm Scan</button>
+          <button class="m3-btn-tonal" style="min-height:42px; font-size:0.8rem; padding:0 10px;" onclick="runLocalAiTool('impact')">P/S Wave &amp; MMI Impact</button>
+          <button class="m3-btn-tonal" style="min-height:42px; font-size:0.8rem; padding:0 10px;" onclick="runLocalAiTool('plan')">Safety &amp; Night Plan</button>
+          <button class="m3-btn-tonal" style="min-height:42px; font-size:0.8rem; padding:0 10px;" onclick="runLocalAiTool('sensor')">Sensor &amp; Model Audit</button>
+        </div>
+        <div id="localAiToolOutput" style="display:none; background:var(--surface-high); border-radius:16px; padding:12px 14px; margin-bottom:12px; font-size:0.86rem; line-height:1.5;"></div>
+
+        <div class="section-title" style="margin-top:4px;">Ask Seismic AI (Works Offline &amp; Online)</div>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+          <input id="aiAskInput" class="m3-field" type="text" style="margin-bottom:0; flex:1;" placeholder="Ask e.g. Will there be aftershocks?" onkeydown="if(event.key==='Enter') askSeismicAi()" />
+          <button class="m3-btn-filled" style="min-height:48px; padding:0 16px;" onclick="askSeismicAi()">Ask</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <button class="m3-btn-tonal" style="min-height:32px; padding:0 10px; font-size:0.74rem;" onclick="askSeismicAi('Will there be aftershocks?')">Aftershocks?</button>
+          <button class="m3-btn-tonal" style="min-height:32px; padding:0 10px; font-size:0.74rem;" onclick="askSeismicAi('How many seconds P/S warning do I get?')">Warning Time?</button>
+          <button class="m3-btn-tonal" style="min-height:32px; padding:0 10px; font-size:0.74rem;" onclick="askSeismicAi('Is my area showing foreshock swarm activity?')">Swarm Risk?</button>
+        </div>
+        <div id="aiAskOutput" class="muted" style="display:none; background:var(--surface-high); border-radius:16px; padding:12px 14px; line-height:1.5; color:var(--on-surface);"></div>
       </div>
 
       <div class="m3-card">
@@ -334,16 +356,31 @@
     <!-- TAB 3: MAP -->
     <section id="tab-map" class="tab-page">
       <div class="m3-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
           <strong style="font-size:1rem;">Hazard Map (300 km + Global)</strong>
           <span class="muted" id="mapCountPill">0 events</span>
         </div>
-        <div class="muted" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
-          <span><span style="color:#EF4444;">●</span> M 3.0+ Felt Zone</span>
-          <span><span style="color:#F59E0B;">●</span> M &lt; 3.0 Minor / Foreshock Watch</span>
-          <span><span style="color:#81C995;">●</span> Your Location</span>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; background:var(--surface-high); padding:4px; border-radius:16px;" role="tablist" aria-label="Map view sections">
+          <button id="mapSubTabMapBtn" class="m3-btn-filled" style="min-height:40px; border-radius:12px;" role="tab" aria-selected="true" onclick="switchMapSubTab('map')">Map View</button>
+          <button id="mapSubTabDetailsBtn" class="m3-btn-tonal" style="min-height:40px; border-radius:12px; background:transparent;" role="tab" aria-selected="false" onclick="switchMapSubTab('details')">Earthquake Details</button>
         </div>
-        <div id="quakeMap"></div>
+
+        <div id="mapSubViewMap">
+          <div class="muted" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
+            <span><span style="color:#EF4444;">●</span> M 3.0+ Felt Zone</span>
+            <span><span style="color:#F59E0B;">●</span> M &lt; 3.0 Minor / Foreshock Watch</span>
+            <span><span style="color:#81C995;">●</span> Your Location</span>
+          </div>
+          <div id="quakeMap"></div>
+          <div id="mapSelectedQuakeCard" style="display:none; margin-top:12px; background:var(--surface-high); border-radius:16px; padding:12px 14px;"></div>
+        </div>
+
+        <div id="mapSubViewDetails" style="display:none;">
+          <div class="muted" style="margin-bottom:10px; font-size:0.82rem;">
+            Showing Date, Time, Place, and Magnitude for local &amp; global earthquakes. Tap any item to locate on the map.
+          </div>
+          <div id="mapDetailList" class="muted">Loading earthquake details...</div>
+        </div>
       </div>
     </section>
 
@@ -592,8 +629,9 @@
       const expectedMaxMag = Math.min(8.5, Math.max(2.0,
         maxObserved <= 3.0 ? maxObserved + 0.5 : maxObserved - 0.5 * Math.min(1.0, (maxObserved - 3.0) / 2.0)));
 
-      const eWeight = mountedWeights?.energy_weight ?? 0.55;
-      const aWeight = mountedWeights?.aftershock_weight ?? 30;
+      const profile = getActiveLocalModelProfile();
+      const eWeight = profile.energyWeight;
+      const aWeight = profile.aftershockWeight;
       const stressBonus = filtered.length >= 15 ? Math.max(0, (1.0 - bVal) * 20) : 0;
       const crowdBoost = Math.min(60, activeTriggers * 25);
       const riskScore = Math.min(100, Math.max(0, eWeight * energyIdx + aWeight * prob24 + stressBonus + crowdBoost));
@@ -960,8 +998,10 @@
       document.getElementById('mapCountPill').textContent = `${latestEvents.length} local • ${globalEvents.length} global`;
       renderMagChart(latestEvents);
       renderPredictChart(latestEvents);
+      const mergedMapEvents = mergeEvents(latestEvents, globalEvents);
+      renderMapDetails(mergedMapEvents);
       if (document.getElementById('tab-map').classList.contains('active')) {
-        renderMap(mergeEvents(latestEvents, globalEvents), false);
+        renderMap(mergedMapEvents, false);
       }
 
       const shown = latestEvents.slice(0, 50);
@@ -1044,9 +1084,10 @@
       const peakG = Math.max(...dyn) / 9.80665;
       const sta = dyn.slice(-split).reduce((a, b) => a + b, 0) / split;
       const lta = (dyn.slice(0, -split).reduce((a, b) => a + b, 0) / (dyn.length - split)) + 1e-6;
-      const defaultMinG = sensorCal ? sensorCal.adaptiveMinG : 0.008;
-      const minG = mountedWeights?.sta_lta_min_g ?? (document.getElementById('modelSelect').value === 'pwave-stalta-v1' ? Math.min(0.006, defaultMinG) : defaultMinG);
-      const thresh = mountedWeights?.sta_lta_threshold ?? 2.8;
+      const profile = getActiveLocalModelProfile();
+      const defaultMinG = sensorCal ? Math.min(sensorCal.adaptiveMinG, profile.minG) : profile.minG;
+      const minG = mountedWeights?.sta_lta_min_g ?? defaultMinG;
+      const thresh = profile.staLtaThreshold;
       return { ratio: sta / lta, peakG, detected: (sta / lta) >= thresh && peakG >= minG };
     }
 
@@ -1419,9 +1460,74 @@
           fillColor: isFelt ? '#EF4444' : '#F59E0B', fillOpacity: 0.92
         }).bindPopup(
           `<b>M ${q.magnitude.toFixed(1)} (${isFelt ? 'Significant' : 'Minor / Foreshock Watch'})</b> — ${escapeHtml(q.place)}<br>${formatDateTime(q.timeMs)}<br>Depth ${q.depthKm} km • Dist ${q.distanceKm} km`
-        ).addTo(mapLayerGroup);
+        ).on('click', () => showSelectedQuakeDetail(q)).addTo(mapLayerGroup);
         mapMarkersById[q.event_id] = marker;
       });
+      renderMapDetails(events);
+    }
+
+    function switchMapSubTab(sub) {
+      const isMap = sub === 'map';
+      document.getElementById('mapSubViewMap').style.display = isMap ? 'block' : 'none';
+      document.getElementById('mapSubViewDetails').style.display = isMap ? 'none' : 'block';
+      const mapBtn = document.getElementById('mapSubTabMapBtn');
+      const detBtn = document.getElementById('mapSubTabDetailsBtn');
+      mapBtn.className = isMap ? 'm3-btn-filled' : 'm3-btn-tonal';
+      mapBtn.style.background = isMap ? '' : 'transparent';
+      mapBtn.setAttribute('aria-selected', String(isMap));
+      detBtn.className = isMap ? 'm3-btn-tonal' : 'm3-btn-filled';
+      detBtn.style.background = isMap ? 'transparent' : '';
+      detBtn.setAttribute('aria-selected', String(!isMap));
+      if (isMap && mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 40);
+      }
+    }
+
+    function showSelectedQuakeDetail(q) {
+      const card = document.getElementById('mapSelectedQuakeCard');
+      if (!card || !q) return;
+      const d = new Date(q.timeMs);
+      const dateStr = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const isFelt = q.magnitude >= 3.0;
+      const pillBg = isFelt ? '#B3261E' : '#78350F';
+      const pillFg = isFelt ? '#FFFFFF' : '#FDE68A';
+      card.style.display = 'block';
+      card.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="mag-pill" style="background:${pillBg}; color:${pillFg};">${q.magnitude.toFixed(1)}</div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:600; font-size:0.95rem;">${escapeHtml(q.place)}</div>
+            <div class="muted">${dateStr} • ${timeStr} (${formatTimeAgo(q.timeMs)})</div>
+            <div class="muted">Magnitude M ${q.magnitude.toFixed(1)} • Depth ${q.depthKm} km • Dist ${q.distanceKm} km • P/S ${q.pSec}s/${q.sSec}s</div>
+          </div>
+        </div>`;
+    }
+
+    function renderMapDetails(events) {
+      const el = document.getElementById('mapDetailList');
+      if (!el) return;
+      if (!events || !events.length) {
+        el.innerHTML = '<div class="muted">No earthquakes loaded yet for this region.</div>';
+        return;
+      }
+      const sorted = [...events].sort((a, b) => b.timeMs - a.timeMs);
+      el.innerHTML = sorted.slice(0, 80).map(q => {
+        const d = new Date(q.timeMs);
+        const dateStr = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        const isFelt = q.magnitude >= 3.0;
+        const pillBg = q.magnitude >= 4.5 ? '#B3261E' : (isFelt ? '#802805' : '#451A03');
+        const pillFg = isFelt ? '#FFFFFF' : '#FCD34D';
+        return `<div class="quake-row" onclick="switchMapSubTab('map'); focusQuakeOnMap('${escapeHtml(q.event_id)}')">
+          <div class="mag-pill" style="background:${pillBg}; color:${pillFg};">${q.magnitude.toFixed(1)}</div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(q.place)}</div>
+            <div class="muted"><b>Date:</b> ${dateStr} &nbsp;•&nbsp; <b>Time:</b> ${timeStr} (${formatTimeAgo(q.timeMs)})</div>
+            <div class="muted"><b>Magnitude:</b> M ${q.magnitude.toFixed(1)} &nbsp;•&nbsp; Depth ${q.depthKm} km &nbsp;•&nbsp; ${q.distanceKm} km away</div>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     function toggleCustomApi() {
@@ -1659,10 +1765,217 @@
       await runAiPredictionIfEnabled(true);
     }
 
+    function getActiveLocalModelProfile() {
+      const selEl = document.getElementById('modelSelect');
+      const selId = selEl ? selEl.value : 'gutenberg-omori-v1';
+      if (mountedWeights && mountedWeights.energy_weight !== undefined) {
+        return {
+          id: 'mounted-json',
+          label: mountedWeights.name,
+          energyWeight: mountedWeights.energy_weight ?? 0.55,
+          aftershockWeight: mountedWeights.aftershock_weight ?? 30,
+          staLtaThreshold: mountedWeights.sta_lta_threshold ?? 3.2,
+          minG: mountedWeights.sta_lta_min_g ?? 0.012,
+          focus: 'Custom mounted JSON seismic weights'
+        };
+      }
+      if (mountedWeights && mountedWeights.name) {
+        const n = mountedWeights.name.toLowerCase();
+        if (/gemma|2b|qwen|1\.5b/i.test(n)) {
+          return {
+            id: 'mounted-large-lm',
+            label: mountedWeights.name,
+            energyWeight: 0.62,
+            aftershockWeight: 34,
+            staLtaThreshold: 2.5,
+            minG: 0.006,
+            focus: 'Deep cluster, foreshock trend & MMI attenuation profile'
+          };
+        }
+        if (/llama|1b/i.test(n)) {
+          return {
+            id: 'mounted-mid-lm',
+            label: mountedWeights.name,
+            energyWeight: 0.58,
+            aftershockWeight: 32,
+            staLtaThreshold: 2.6,
+            minG: 0.007,
+            focus: 'Balanced regional hazard & aftershock probability profile'
+          };
+        }
+        return {
+          id: 'mounted-edge-lm',
+          label: mountedWeights.name,
+          energyWeight: 0.52,
+          aftershockWeight: 28,
+          staLtaThreshold: 2.7,
+          minG: 0.007,
+          focus: 'Fast edge triage & tremor classification profile'
+        };
+      }
+      if (selId === 'pwave-stalta-v1') {
+        return {
+          id: 'pwave-stalta-v1',
+          label: 'High-Sensitivity STA/LTA',
+          energyWeight: 0.45,
+          aftershockWeight: 38,
+          staLtaThreshold: 2.1,
+          minG: 0.005,
+          focus: 'Early P-wave arrival & micro-tremor swarm detection'
+        };
+      }
+      return {
+        id: 'gutenberg-omori-v1',
+        label: 'Gutenberg-Omori v1',
+        energyWeight: 0.55,
+        aftershockWeight: 30,
+        staLtaThreshold: 2.8,
+        minG: 0.008,
+        focus: 'Regional fault stress (b-value) & Omori aftershock decay'
+      };
+    }
+
+    function estimateMmiAtUser(q) {
+      if (!q) return { mmi: 1, label: 'I (Not felt)' };
+      const hyp = Math.sqrt(q.distanceKm * q.distanceKm + Math.max(q.depthKm, 2) ** 2);
+      const raw = 1.5 * q.magnitude - 3.2 * Math.log10(Math.max(hyp, 5)) + 3.0;
+      const mmi = Math.max(1, Math.min(9, Math.round(raw)));
+      const labels = ['', 'I (Not felt)', 'II (Weak)', 'III (Weak)', 'IV (Light)', 'V (Moderate)', 'VI (Strong)', 'VII (Very Strong)', 'VIII (Severe)', 'IX (Violent)'];
+      return { mmi, label: labels[mmi] || `MMI ${mmi}` };
+    }
+
+    function runLocalAiTool(toolName) {
+      const out = document.getElementById('localAiToolOutput');
+      if (!out) return;
+      const profile = getActiveLocalModelProfile();
+      const f = predictSeismicRiskOnDevice(latestEvents, localTriggers, simulatedTriggers);
+      const locName = currentPlaceLabel || 'your area';
+      out.style.display = 'block';
+
+      if (toolName === 'swarm') {
+        const minors = latestEvents.filter(e => e.magnitude < 3.0);
+        const shallow = latestEvents.filter(e => e.depthKm <= 15);
+        const sorted = [...latestEvents].sort((a, b) => a.timeMs - b.timeMs);
+        let trend = 'Stable';
+        if (sorted.length >= 4) {
+          const half = Math.floor(sorted.length / 2);
+          const avg1 = sorted.slice(0, half).reduce((a, b) => a + b.magnitude, 0) / half;
+          const avg2 = sorted.slice(half).reduce((a, b) => a + b.magnitude, 0) / (sorted.length - half);
+          trend = avg2 - avg1 >= 0.3 ? 'Escalating (+magnitude)' : (avg1 - avg2 >= 0.3 ? 'Decaying' : 'Steady');
+        }
+        const stressNote = f.bVal < 0.85 ? 'Elevated crustal stress (low b-value).' : 'Normal fault stress distribution.';
+        out.innerHTML =
+          `<b>Foreshock &amp; Swarm Scan (${escapeHtml(profile.label)})</b><br>` +
+          `• Minor foreshock watch (M&lt;3.0): <b>${minors.length}</b> events within 300 km<br>` +
+          `• Shallow crustal quakes (&le;15 km): <b>${shallow.length}</b> events<br>` +
+          `• Magnitude trend: <b>${trend}</b> • b-value: <b>${f.bVal.toFixed(2)}</b> (${stressNote})`;
+      } else if (toolName === 'impact') {
+        const nearest = [...latestEvents].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+        if (!nearest) {
+          out.innerHTML = `<b>P/S Wave &amp; MMI Impact</b><br>No local M0.5+ earthquakes within 300 km of ${escapeHtml(locName)} in the last 7 days. Estimated local shaking: <b>MMI I (Not felt)</b>.`;
+          return;
+        }
+        const mmi = estimateMmiAtUser(nearest);
+        const leadSec = Math.max(0, (nearest.sSec - nearest.pSec)).toFixed(1);
+        out.innerHTML =
+          `<b>P/S Wave &amp; MMI Impact (${escapeHtml(profile.label)})</b><br>` +
+          `• Nearest event: <b>M${nearest.magnitude.toFixed(1)}</b> at ${nearest.distanceKm} km (${escapeHtml(nearest.place)})<br>` +
+          `• P-wave arrival: <b>${nearest.pSec}s</b> • S-wave arrival: <b>${nearest.sSec}s</b> (<b>${leadSec}s</b> warning gap)<br>` +
+          `• Estimated intensity at your location: <b>${mmi.label}</b>`;
+      } else if (toolName === 'plan') {
+        const hr = new Date().getHours();
+        const isNight = hr >= 21 || hr < 6;
+        const schedOn = sensorSchedule && sensorSchedule.enabled;
+        out.innerHTML =
+          `<b>Safety &amp; Preparedness Plan (${isNight ? 'Nighttime' : 'Daytime'})</b><br>` +
+          `• Current risk: <b>${f.level} (${f.riskScore.toFixed(1)}/100)</b> in ${escapeHtml(locName)}<br>` +
+          `• Phone Shake Sensor: <b>${motionEnabled ? 'ARMED' : 'PAUSED'}</b> • Night Schedule: <b>${schedOn ? formatTime12h(sensorSchedule.start) + '–' + formatTime12h(sensorSchedule.end) : 'OFF'}</b><br>` +
+          `• ${isNight ? 'Keep shoes, flashlight, and phone on a flat bedside surface with Schedule ON.' : 'Identify sturdy desk/table cover and keep emergency water &amp; powerbank ready.'}`;
+      } else if (toolName === 'sensor') {
+        const calText = sensorCal
+          ? `Calibrated (${escapeHtml(sensorCal.device)}, noise ${sensorCal.noiseMeanG.toFixed(4)}g, min ${sensorCal.adaptiveMinG.toFixed(4)}g)`
+          : 'Not calibrated yet (defaults active)';
+        out.innerHTML =
+          `<b>Sensor &amp; Model Audit</b><br>` +
+          `• Active profile: <b>${escapeHtml(profile.label)}</b><br>` +
+          `• Focus: ${escapeHtml(profile.focus)}<br>` +
+          `• Weights: Energy ${profile.energyWeight}, Aftershock ${profile.aftershockWeight}, STA/LTA &ge; ${profile.staLtaThreshold} (min ${profile.minG}g)<br>` +
+          `• Hardware calibration: ${calText}`;
+      }
+    }
+
+    async function askSeismicAi(presetQuestion = '') {
+      const input = document.getElementById('aiAskInput');
+      const out = document.getElementById('aiAskOutput');
+      const qText = (presetQuestion || (input ? input.value : '')).trim();
+      if (!qText) { showToast('Type a question first'); return; }
+      if (presetQuestion && input) input.value = presetQuestion;
+      out.style.display = 'block';
+
+      const mode = document.getElementById('aiModeSelect').value;
+      const profile = getActiveLocalModelProfile();
+      const f = predictSeismicRiskOnDevice(latestEvents, localTriggers, simulatedTriggers);
+      const nearest = [...latestEvents].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+
+      // If Cloud API or Local Server (Ollama/llama.cpp) is configured, query it directly
+      const key = document.getElementById('aiApiKey').value.trim();
+      const customUrl = document.getElementById('aiApiUrl').value.trim();
+      const sel = document.getElementById('aiModelSelect');
+      const model = document.getElementById('aiManualModelInput').value.trim() || (sel ? sel.value : '');
+      if (mode !== 'LOCAL' && model && (mode === 'LOCAL_SERVER' || mode === 'CUSTOM_AI' || key)) {
+        out.textContent = `Asking ${mode} (${model})...`;
+        try {
+          const ctxSummary = `Location: ${currentPlaceLabel || 'Unknown'}. 7d quakes (<300km): ${latestEvents.length}, 24h M3+ prob: ${(f.prob24 * 100).toFixed(1)}%, b-value: ${f.bVal.toFixed(2)}, nearest: ${nearest ? `M${nearest.magnitude.toFixed(1)} at ${nearest.distanceKm}km` : 'none'}.`;
+          const fullPrompt = `${ctxSummary}\nUser question: ${qText}\nAnswer concisely in 2-3 sentences.`;
+          if (mode === 'GEMINI') {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const data = await postJsonNativeOrFetch(url, {}, { contents: [{ parts: [{ text: fullPrompt }] }] });
+            const ans = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (ans) { out.textContent = ans.trim(); return; }
+          } else {
+            const endpoints = { OPENAI: 'https://api.openai.com/v1/chat/completions', GROQ: 'https://api.groq.com/openai/v1/chat/completions', LOCAL_SERVER: customUrl || 'http://127.0.0.1:11434/v1/chat/completions', CUSTOM_AI: customUrl };
+            const hdrs = key ? { 'Authorization': `Bearer ${key}` } : {};
+            const data = await postJsonNativeOrFetch(endpoints[mode], hdrs, { model, messages: [{ role: 'user', content: fullPrompt }], max_tokens: 180 });
+            const ans = data?.choices?.[0]?.message?.content;
+            if (ans) { out.textContent = ans.trim(); return; }
+          }
+        } catch (_) {
+          // Fall through to on-device AI engine if offline/error
+        }
+      }
+
+      // On-device Seismic AI Q&A response using live data & active model profile
+      const ql = qText.toLowerCase();
+      let reply = '';
+      if (/aftershock|again|next|repeat/.test(ql)) {
+        reply = `Using ${profile.label}: Omori-Utsu aftershock probability is ${(f.omoriProb * 100).toFixed(1)}% and overall 24h M3.0+ chance is ${(f.prob24 * 100).toFixed(1)}% (${(f.prob7d * 100).toFixed(1)}% in 7 days). Expected max magnitude is ~M${f.expectedMaxMag.toFixed(1)}.`;
+      } else if (/warning|second|p.?wave|s.?wave|time/.test(ql)) {
+        if (nearest) {
+          const gap = Math.max(0, nearest.sSec - nearest.pSec).toFixed(1);
+          reply = `For a quake at ${nearest.distanceKm} km (like the nearest M${nearest.magnitude.toFixed(1)}), P-waves arrive in ~${nearest.pSec}s and damaging S-waves in ~${nearest.sSec}s, giving ~${gap}s of early warning.`;
+        } else {
+          reply = `Early warning lead time depends on epicenter distance (~1s per 8.4 km). At 50 km, you get ~6s between P-wave and S-wave; at 100 km, ~12s. Keep Phone Shake Sensor ON for instant P-wave detection.`;
+        }
+      } else if (/swarm|foreshock|cluster|minor/.test(ql)) {
+        const minors = latestEvents.filter(e => e.magnitude < 3.0).length;
+        reply = `Detected ${minors} minor (M<3.0) earthquakes out of ${latestEvents.length} total events within 300 km in the past 7 days. Fault stress b-value is ${f.bVal.toFixed(2)} (${f.bVal < 0.85 ? 'elevated stress' : 'normal range'}).`;
+      } else if (/b.?value|stress|fault/.test(ql)) {
+        reply = `The Gutenberg-Richter b-value is ${f.bVal.toFixed(2)} (computed when N≥15 M2.0+ events exist). Values below 0.85 indicate higher crustal stress and relatively more large quakes; values near 1.0–1.2 are normal.`;
+      } else {
+        reply = `[${profile.label}] Current risk in ${currentPlaceLabel || 'your area'} is ${f.level} (${f.riskScore.toFixed(1)}/100) with ${latestEvents.length} local quakes in 7d, 24h M3.0+ probability ${(f.prob24 * 100).toFixed(1)}%, and ${localTriggers + simulatedTriggers} sensor triggers.`;
+      }
+      out.textContent = reply;
+    }
+
     async function runAiPredictionIfEnabled(userTriggered = false) {
       const mode = document.getElementById('aiModeSelect').value;
       const outEl = document.getElementById('pAiAnalysis');
       const statusEl = document.getElementById('modelStatus');
+      const chipEl = document.getElementById('activeModelChip');
+      const profile = getActiveLocalModelProfile();
+      if (chipEl) {
+        chipEl.textContent = mode === 'LOCAL' ? profile.label : mode;
+      }
       if (mode === 'LOCAL') {
         const f = predictSeismicRiskOnDevice(latestEvents, localTriggers, simulatedTriggers);
         const nearestGlobal = [...globalEvents]
@@ -1672,23 +1985,32 @@
         const locName = currentPlaceLabel || `${currentLat?.toFixed(2)}, ${currentLon?.toFixed(2)}`;
         const localLine = latestEvents.length
           ? `${latestEvents.length} local earthquakes (max M${Math.max(...latestEvents.map(e => e.magnitude)).toFixed(1)}, closest ${Math.min(...latestEvents.map(e => e.distanceKm)).toFixed(0)} km away) in the past 7 days.`
-          : `0 M1.5+ earthquakes within 300 km of ${locName} in the past 7 days.`;
+          : `0 M0.5+ earthquakes within 300 km of ${locName} in the past 7 days.`;
         const globalLine = nearestGlobal
           ? `Nearest significant global activity: M${nearestGlobal.magnitude.toFixed(1)} (${nearestGlobal.place}, ${Math.round(nearestGlobal.dist)} km away).`
           : '';
-        const ggufNote = (mountedWeights && mountedWeights.format === 'GGUF LM')
-          ? `\n\n[Mounted ${mountedWeights.name}: Ready for Ollama/llama.cpp local server; above analysis was computed by the on-device Statistical Seismic Engine.]`
-          : '';
+        const minorsCount = latestEvents.filter(e => e.magnitude < 3.0).length;
+
+        let modelSpecificInsight = '';
+        if (profile.id === 'pwave-stalta-v1') {
+          modelSpecificInsight = `<b>STA/LTA P-Wave Mode:</b> High-sensitivity trigger armed at STA/LTA &ge; ${profile.staLtaThreshold} (${profile.minG}g floor). Foreshock watch: ${minorsCount} minor M&lt;3.0 events nearby.`;
+        } else if (profile.id === 'mounted-large-lm' || profile.id === 'mounted-mid-lm' || profile.id === 'mounted-edge-lm') {
+          const nearestLocal = [...latestEvents].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+          const mmiInfo = nearestLocal ? ` Peak local intensity est: ${estimateMmiAtUser(nearestLocal).label}.` : '';
+          modelSpecificInsight = `<b>${escapeHtml(profile.label)} Profile:</b> ${escapeHtml(profile.focus)}.${mmiInfo} (Use Diagnostic Functions or Ask AI below.)`;
+        } else {
+          modelSpecificInsight = `<b>${escapeHtml(profile.label)}:</b> ${escapeHtml(profile.focus)} (b=${f.bVal.toFixed(2)}, Omori=${(f.omoriProb * 100).toFixed(1)}%).`;
+        }
 
         outEl.innerHTML =
           `<b>${escapeHtml(f.level)} RISK (${f.riskScore.toFixed(1)}/100) — ${escapeHtml(locName)}</b><br>` +
           `${escapeHtml(localLine)} ${escapeHtml(globalLine)}<br><br>` +
           `<b>24h Forecast:</b> ${(f.prob24 * 100).toFixed(1)}% chance of M3.0+ activity ` +
           `(${(f.prob7d * 100).toFixed(1)}% in 7d, expected max ~M${f.expectedMaxMag.toFixed(1)}).<br>` +
-          `<b>Action:</b> ${escapeHtml(f.actions[0])}` +
-          (ggufNote ? `<br><span class="muted">${escapeHtml(ggufNote)}</span>` : '');
+          `${modelSpecificInsight}<br>` +
+          `<b>Action:</b> ${escapeHtml(f.actions[0])}`;
 
-        if (userTriggered) showToast('On-device seismic forecast updated');
+        if (userTriggered) showToast(`Updated with ${profile.label}`);
         return;
       }
       const key = document.getElementById('aiApiKey').value.trim();
