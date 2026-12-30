@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/seismic_models.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
@@ -343,6 +344,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 8),
                         QuakeList(events: _dashboard!.recentEarthquakes),
                       ],
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'About & Support',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'QuakeSense AI • Open-source seismic early warning & P-wave detector.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          const ClipboardData(
+                                            text: 'https://github.com/aianime0012-coder/quakesense-ai',
+                                          ),
+                                        );
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('GitHub link copied to clipboard'),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.code, size: 18),
+                                      label: const Text('GitHub'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          const ClipboardData(
+                                            text: 'https://buymeacoffee.com/aianimecoder',
+                                          ),
+                                        );
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Buy Me a Coffee link copied to clipboard'),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.favorite, size: 18),
+                                      label: const Text('Buy Me a Coffee'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
