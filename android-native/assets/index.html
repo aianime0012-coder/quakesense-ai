@@ -368,7 +368,7 @@
         <div id="mapSubViewMap">
           <div class="muted" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
             <span><span style="color:#EF4444;">●</span> M 3.0+ Felt Zone</span>
-            <span><span style="color:#F59E0B;">●</span> M &lt; 3.0 Minor / Foreshock Watch</span>
+            <span><span style="color:#38BDF8;">●</span> M &lt; 3.0 Minor / Foreshock Watch</span>
             <span><span style="color:#81C995;">●</span> Your Location</span>
           </div>
           <div id="quakeMap"></div>
@@ -954,8 +954,9 @@
       const start = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 19);
       const { url, label, apiKey, isCustom } = getBaseApiUrl();
       const sep = url.includes('?') ? '&' : '?';
-      const fdsnUrl = `${url}${sep}format=geojson&starttime=${start}&endtime=${end}&latitude=${currentLat}&longitude=${currentLon}&maxradiuskm=300&minmagnitude=0.5&orderby=time&limit=80`;
-      const globalUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&endtime=${end}&minmagnitude=4.0&orderby=time&limit=120`;
+      const fdsnUrl = `${url}${sep}format=geojson&starttime=${start}&endtime=${end}&latitude=${currentLat}&longitude=${currentLon}&maxradiuskm=300&minmagnitude=0.1&orderby=time&limit=100`;
+      const globalUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&endtime=${end}&minmagnitude=3.0&orderby=time&limit=100`;
+      const globalMinorUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&endtime=${end}&minmagnitude=1.0&maxmagnitude=2.99&orderby=time&limit=80`;
 
       let apiErrorNote = '';
       const localPromise = (async () => {
@@ -968,9 +969,10 @@
         }
       })();
 
-      const [lData, gData] = await Promise.all([
+      const [lData, gData, gMinorData] = await Promise.all([
         localPromise.catch(err => { apiErrorNote = err.message || 'Request failed'; return null; }),
-        fetchApiJson(globalUrl, '').catch(() => null)
+        fetchApiJson(globalUrl, '').catch(() => null),
+        fetchApiJson(globalMinorUrl, '').catch(() => null)
       ]);
       if (userTriggered) refreshBtn.classList.remove('spinning');
       if (reqId !== latestRequestId) return;
@@ -992,8 +994,10 @@
         ? `Connected (${label}) — loaded ${latestEvents.length} local events.`
         : `Error (${label}): ${apiErrorNote}. Showing cached data.`;
 
-      if (gData !== null) {
-        globalEvents = parseGeoJson(gData, currentLat, currentLon);
+      if (gData !== null || gMinorData !== null) {
+        const gMajor = gData !== null ? parseGeoJson(gData, currentLat, currentLon) : [];
+        const gMinor = gMinorData !== null ? parseGeoJson(gMinorData, currentLat, currentLon) : [];
+        globalEvents = mergeEvents(gMajor, gMinor);
         localStorage.setItem('qs_cached_global', JSON.stringify(globalEvents));
       } else {
         try { globalEvents = JSON.parse(localStorage.getItem('qs_cached_global') || '[]'); } catch (_) {}
@@ -1015,18 +1019,25 @@
         renderMap(mergedMapEvents, false);
       }
 
-      const shown = latestEvents.slice(0, 50);
-      document.getElementById('quakesHeaderTitle').textContent = `Recent Seismic Activity (${shown.length} of ${latestEvents.length})`;
+      const shown = latestEvents.length ? latestEvents.slice(0, 50) : globalEvents.slice(0, 50);
+      const isShowingGlobalFallback = !latestEvents.length && globalEvents.length > 0;
+      document.getElementById('quakesHeaderTitle').textContent = isShowingGlobalFallback
+        ? `Global Seismic Activity (${shown.length} of ${globalEvents.length})`
+        : `Recent Seismic Activity (${shown.length} of ${latestEvents.length})`;
       document.getElementById('quakeList').innerHTML = !shown.length
-        ? `<div class="muted">${lastLocalOk ? 'No M1.5+ earthquakes within 300 km in the last 7 days.' : 'Offline — no cached earthquakes for this location.'}</div>`
-        : shown.map(q => {
+        ? `<div class="muted">${lastLocalOk ? 'No earthquakes within 300 km in the last 7 days.' : 'Offline — no cached earthquakes for this location.'}</div>`
+        : (isShowingGlobalFallback ? '<div class="muted" style="margin-bottom:8px;">0 local quakes within 300 km — showing recent global earthquakes (including M&lt;3.0 minor quakes in blue):</div>' : '')
+          + shown.map(q => {
+            const isMinor = q.magnitude < 3.0;
             const strong = q.magnitude >= 4.5;
+            const pillBg = isMinor ? '#0C4A6E' : (strong ? '#B3261E' : '#802805');
+            const pillFg = isMinor ? '#7DD3FC' : '#FFFFFF';
             return `<div class="quake-row" onclick="focusQuakeOnMap('${escapeHtml(q.event_id)}')">
-              <div class="mag-pill" style="background:${strong ? '#802805' : '#282A30'}; color:${strong ? '#FFDBD0' : '#E2E2E9'};">${q.magnitude.toFixed(1)}</div>
+              <div class="mag-pill" style="background:${pillBg}; color:${pillFg};">${q.magnitude.toFixed(1)}</div>
               <div style="flex:1; min-width:0;">
                 <div style="font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(q.place)}</div>
                 <div class="muted">${formatDateTime(q.timeMs)}</div>
-                <div class="muted">${q.distanceKm} km • Depth ${q.depthKm} km • Est. P/S travel: ${q.pSec}s / ${q.sSec}s</div>
+                <div class="muted">${isMinor ? '<span style="color:#38BDF8; font-weight:600;">Minor</span> • ' : ''}${q.distanceKm} km • Depth ${q.depthKm} km • Est. P/S travel: ${q.pSec}s / ${q.sSec}s</div>
               </div>
             </div>`;
           }).join('');
@@ -1458,17 +1469,17 @@
             fillColor: '#EF4444', fillOpacity: q.magnitude >= 4.5 ? 0.30 : 0.16
           }).addTo(mapLayerGroup);
         } else {
-          // Highlight minor/foreshock earthquakes (M < 3.0) in amber/gold
-          const minorRadiusM = Math.max(5000, q.magnitude * 3500);
+          // Highlight minor/foreshock earthquakes (M < 3.0) in distinct cyan/blue
+          const minorRadiusM = Math.max(15000, q.magnitude * 6500);
           L.circle([q.latitude, q.longitude], {
-            radius: minorRadiusM, color: '#F59E0B', weight: 1.2,
-            fillColor: '#F59E0B', fillOpacity: 0.22
+            radius: minorRadiusM, color: '#38BDF8', weight: 1.4,
+            fillColor: '#38BDF8', fillOpacity: 0.25
           }).addTo(mapLayerGroup);
         }
         const marker = L.circleMarker([q.latitude, q.longitude], {
-          radius: Math.max(5, q.magnitude * 2.3),
-          color: isFelt ? '#FCA5A5' : '#FDE68A', weight: 1.5,
-          fillColor: isFelt ? '#EF4444' : '#F59E0B', fillOpacity: 0.92
+          radius: isFelt ? Math.max(5, q.magnitude * 2.3) : Math.max(6, q.magnitude * 2.5),
+          color: isFelt ? '#FCA5A5' : '#BAE6FD', weight: 1.5,
+          fillColor: isFelt ? '#EF4444' : '#38BDF8', fillOpacity: 0.94
         }).bindPopup(
           `<b>M ${q.magnitude.toFixed(1)} (${isFelt ? 'Significant' : 'Minor / Foreshock Watch'})</b> — ${escapeHtml(q.place)}<br>${formatDateTime(q.timeMs)}<br>Depth ${q.depthKm} km • Dist ${q.distanceKm} km`
         ).on('click', () => showSelectedQuakeDetail(q)).addTo(mapLayerGroup);
@@ -1501,8 +1512,8 @@
       const dateStr = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
       const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const isFelt = q.magnitude >= 3.0;
-      const pillBg = isFelt ? '#B3261E' : '#78350F';
-      const pillFg = isFelt ? '#FFFFFF' : '#FDE68A';
+      const pillBg = isFelt ? '#B3261E' : '#0C4A6E';
+      const pillFg = isFelt ? '#FFFFFF' : '#7DD3FC';
       card.style.display = 'block';
       card.innerHTML = `
         <div style="display:flex; align-items:center; gap:12px;">
@@ -1528,8 +1539,8 @@
         const dateStr = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
         const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
         const isFelt = q.magnitude >= 3.0;
-        const pillBg = q.magnitude >= 4.5 ? '#B3261E' : (isFelt ? '#802805' : '#451A03');
-        const pillFg = isFelt ? '#FFFFFF' : '#FCD34D';
+        const pillBg = q.magnitude >= 4.5 ? '#B3261E' : (isFelt ? '#802805' : '#0C4A6E');
+        const pillFg = isFelt ? '#FFFFFF' : '#7DD3FC';
         return `<div class="quake-row" onclick="switchMapSubTab('map'); focusQuakeOnMap('${escapeHtml(q.event_id)}')">
           <div class="mag-pill" style="background:${pillBg}; color:${pillFg};">${q.magnitude.toFixed(1)}</div>
           <div style="flex:1; min-width:0;">
